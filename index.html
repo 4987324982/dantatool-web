@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DANTATOOL Web — сетевая аналитика</title>
+<style>
+:root{
+  --bg:#050509; --panel:#0b0913; --card:#100d1c; --card2:#151226;
+  --border:#241a3d; --red:#ff174f; --purple:#a100ff; --cyan:#24a9ff;
+  --green:#00e879; --white:#eeeaff; --muted:#aaa0c4; --yellow:#ffd166;
+  --mono:Consolas,"Cascadia Mono",monospace; --sans:"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--white);font:14px/1.5 var(--sans)}
+.app{display:flex;min-height:100vh}
+.side{width:220px;background:var(--panel);border-right:1px solid var(--border);
+  padding:18px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 4px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red)}
+.brand b{font-size:17px;letter-spacing:.5px}
+.brand span{color:var(--red)}
+.sub{color:var(--muted);font-size:7px;letter-spacing:1.4px;padding:0 10px 14px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:6px;
+  color:var(--muted);cursor:pointer;font-size:13px}
+.nav button:hover{background:var(--card2);color:var(--white)}
+.nav button.active{background:var(--card);color:var(--white);font-weight:600}
+.nav .ic{width:18px;text-align:center;color:var(--cyan)}
+.side .foot{margin-top:auto;color:#5c5474;font-size:10px;padding:10px}
+main{flex:1;min-width:0;padding:22px 28px 40px}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+header h1{font-size:22px;margin:0}
+header p{color:var(--muted);margin:0;font-size:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 10px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=password],select,textarea{
+  background:var(--card2);border:1px solid var(--border);color:var(--white);
+  border-radius:6px;padding:9px 10px;font:13px var(--mono);outline:none;min-width:0}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{border-color:var(--cyan)}
+input[type=text]{flex:1;min-width:220px}
+textarea{width:100%;min-height:110px;resize:vertical}
+button{all:unset;background:var(--card2);color:var(--cyan);border-radius:6px;padding:8px 14px;
+  cursor:pointer;font:600 12px var(--sans);text-align:center}
+button:hover{background:#1d1733;color:var(--white)}
+button.primary{background:var(--red);color:#fff}
+button.primary:hover{background:#ff3d6b}
+button:disabled{opacity:.5;cursor:wait}
+pre{background:#08060f;border:1px solid var(--border);border-radius:8px;padding:14px;
+  white-space:pre-wrap;word-break:break-word;font:12px/1.55 var(--mono);color:#d9d2ef;
+  min-height:60px;max-height:60vh;overflow:auto;margin:12px 0 0}
+.note{color:var(--muted);font-size:11px;line-height:1.5}
+.warn{color:var(--yellow)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.side{width:100%;height:auto;position:static;
+  flex-direction:row;flex-wrap:wrap;align-items:center}.side .sub,.side .foot{display:none}
+  .nav{flex-direction:row;flex-wrap:wrap}.nav button{padding:6px 9px}.app{flex-direction:column}}
+.bar{height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s,background .2s}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}
+td,th{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="dot"></div><b>DANTA<span>TOOL</span></b></div>
+    <div class="sub">NETWORK INTELLIGENCE · WEB</div>
+    <nav class="nav" id="nav">
+      <button data-tab="ip" class="active"><span class="ic">◎</span>IP-адрес</button>
+      <button data-tab="phone"><span class="ic">☎</span>Телефон</button>
+      <button data-tab="contacts"><span class="ic">✉</span>Контакты</button>
+      <button data-tab="domain"><span class="ic">⌘</span>Домен / DNS</button>
+      <button data-tab="owner"><span class="ic">⌖</span>Владелец</button>
+      <button data-tab="security"><span class="ic">⛨</span>Безопасность</button>
+      <button data-tab="text"><span class="ic">⌁</span>Текст</button>
+      <button data-tab="password"><span class="ic">✱</span>Пароли</button>
+      <button data-tab="hash"><span class="ic">▤</span>Хэши</button>
+      <button data-tab="about"><span class="ic">ⓘ</span>О сайте</button>
+    </nav>
+    <div class="foot">v1.0 · Python backend<br>только для своих систем</div>
+  </aside>
+  <main>
+    <header><h1 id="title"></h1><p id="subtitle"></p></header>
+    <div id="view"></div>
+  </main>
+</div>
+<script>
+const TABS = {
+  ip: ["IP-адрес", "гео, ISP, PTR, WHOIS и риск VPN"],
+  phone: ["Телефон", "страна, оператор, формат и валидность"],
+  contacts: ["Контакты", "телефон или e-mail: синтаксис и MX"],
+  domain: ["Домен и DNS", "DNS-записи, WHOIS, HTTP, TLS, поддомены"],
+  owner: ["Владелец и сервер", "IP, хостинг, регистратор и публичный владелец"],
+  security: ["Безопасность", "пассивный аудит URL без эксплойтов"],
+  text: ["Текст и кодеки", "HEX, Base64, URL, JSON, JWT, время"],
+  password: ["Пароли", "энтропия, генератор и проверка утечек"],
+  hash: ["Хэши файлов", "SHA-1/256/512 в браузере, файл не отправляется"],
+  about: ["О сайте", "что работает, а что осталось в десктопе"]
+};
+
+const $ = (s, root=document) => root.querySelector(s);
+const view = $("#view");
+let current = "ip";
+
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function api(path, body){
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  let j;
+  try { j = await r.json(); } catch(e){ throw new Error("Сервер вернул не JSON"); }
+  if (!r.ok || !j.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j.text;
+}
+
+function out(html){ return `<pre id="out">${esc(html || "Результат появится здесь.")}</pre>`; }
+
+function setOut(text){ const el = $("#out"); if (el) el.textContent = text; }
+
+async function run(btn, path, body){
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "Запрос…"; setOut("Запрос…");
+  try { setOut(await api(path, body)); }
+  catch(e){ setOut("Ошибка: " + e.message); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
+function render(){
+  const [title, sub] = TABS[current];
+  $("#title").textContent = title; $("#subtitle").textContent = sub;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === current));
+  if (current === "ip") view.innerHTML = `
+    <div class="card"><h2>ДОСЬЕ НА IP</h2>
+      <div class="row"><input type="text" id="q" placeholder="8.8.8.8" value="8.8.8.8">
+      <label class="chk"><input type="checkbox" id="online" checked> онлайн-гео</label>
+      <button class="primary" id="go">Анализировать</button></div>
+      ${out()}</div>
+    <div class="card"><p class="note">Онлайн-гео — ipwho.is. PTR и WHOIS — публичные DNS/реестры.
+      Внутренние адреса на сервере не запрашиваются.</p></div>`;
+  if (current === "phone") view.innerHTML = `
+    <div class="card"><h2>РАЗБОР НОМЕРА</h2>
+      <div class="row"><input type="text" id="q" placeholder="+7 916 123-45-67">
+      <button class="primary" id="go">Разобрать</button></div>${out()}</div>
+    <div class="card"><p class="note">IP по номеру не определяется: номер и IP не связаны.
+      Максимум — страна, оператор, тип и корректность формата.</p></div>`;
+  if (current === "contacts") view.innerHTML = `
+    <div class="card"><h2>ПРОВЕРКА КОНТАКТА</h2>
+      <div class="row"><input type="text" id="q" placeholder="user@example.com или +7 916 123-45-67">
+      <button class="primary" id="go">Проверить</button></div>${out()}</div>
+    <div class="card"><p class="note">E-mail проверяется по синтаксису и MX; телефон — по коду страны
+      и длине. Письма не отправляются.</p></div>`;
+  if (current === "domain") view.innerHTML = `
+    <div class="card"><h2>ДОМЕН</h2>
+      <div class="row"><input type="text" id="q" placeholder="example.com" value="example.com">
+        <select id="rtype"><option>A</option><option>AAAA</option><option>MX</option>
+        <option>NS</option><option selected>TXT</option><option>SOA</option><option>CAA</option>
+        <option>SRV</option><option>DNSKEY</option><option>DS</option><option>TLSA</option></select>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" data-act="dns">DNS-ЗАПИСИ</button>
+        <button data-act="whois">WHOIS</button><button data-act="http">HTTP</button>
+        <button data-act="tls">TLS</button><button data-act="subs">СУБДОМЕНЫ</button>
+        <button data-act="mail">SPF/DMARC</button><button data-act="prop">РЕЗОЛВЕРЫ</button>
+        <button data-act="tech">ТЕХНОЛОГИИ</button>
+      </div>${out()}</div>`;
+  if (current === "owner") view.innerHTML = `
+    <div class="card"><h2>ВЛАДЕЛЕЦ И СЕРВЕР</h2>
+      <div class="row"><input type="text" id="q" placeholder="https://example.com" value="https://example.com">
+      <button class="primary" id="go">Найти</button></div>${out()}</div>
+    <div class="card"><p class="note">Публичные данные: DNS-адреса, ASN/хостинг, TLS, RDAP/WHOIS.
+      Если регистрант скрыт — сайт не пытается его деанонимизировать. IP может быть CDN-узлом.</p></div>`;
+  if (current === "security") view.innerHTML = `
+    <div class="card"><h2>ПАССИВНЫЙ АУДИТ URL</h2>
+      <div class="row"><input type="text" id="q" placeholder="https://example.com" value="https://example.com">
+      <button class="primary" id="go">Проверить</button></div>${out()}</div>
+    <div class="card"><p class="note warn">Только пассивная проверка конфигурации: HTTPS, заголовки,
+      cookies, CORS, методы, TLS, DNSSEC. SQLi, XSS и эксплуатация CVE не выполняются.
+      Запускайте только для своих сайтов или с разрешения владельца.</p></div>`;
+  if (current === "text") view.innerHTML = `
+    <div class="card"><h2>ВВОД</h2><textarea id="tx" placeholder="Текст, HEX, Base64, JSON, JWT, Unix-время…"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button data-op="hex_e">TEXT → HEX</button><button data-op="hex_d">HEX → TEXT</button>
+        <button data-op="b64_e">→ BASE64</button><button data-op="b64_d">BASE64 →</button>
+        <button data-op="url_e">URL ENCODE</button><button data-op="url_d">URL DECODE</button>
+        <button data-op="json">JSON</button><button data-op="jwt">JWT</button>
+        <button data-op="ts">UNIX ↔ ДАТА</button><button data-op="uuid">UUID</button>
+        <button data-op="html_e">→ HTML</button><button data-op="html_d">HTML →</button>
+      </div>${out()}</div>`;
+  if (current === "password") view.innerHTML = `
+    <div class="card"><h2>ПРОВЕРКА ПАРОЛЯ</h2>
+      <div class="row"><input type="password" id="pw" placeholder="пароль">
+        <button class="primary" id="check">Оценить</button>
+        <button id="hibp">Проверить утечки</button></div>
+      <div class="bar"><i id="bar"></i></div>${out()}</div>
+    <div class="card"><h2>ГЕНЕРАТОР</h2>
+      <div class="row"><label class="chk">Длина <input type="text" id="len" value="20" style="width:56px;flex:none"></label>
+        <label class="chk"><input type="checkbox" class="cls" value="lower" checked> a-z</label>
+        <label class="chk"><input type="checkbox" class="cls" value="upper" checked> A-Z</label>
+        <label class="chk"><input type="checkbox" class="cls" value="digits" checked> 0-9</label>
+        <label class="chk"><input type="checkbox" class="cls" value="symbols" checked> символы</label>
+        <button class="primary" id="gen">Сгенерировать</button>
+        <button id="phrase">Пассфраза</button></div>${out()}</div>`;
+  if (current === "hash") view.innerHTML = `
+    <div class="card"><h2>ХЭШ ФАЙЛА</h2>
+      <div class="row"><input type="file" id="file"><button class="primary" id="go">Считать SHA-256</button></div>
+      ${out()}</div>
+    <div class="card"><p class="note">Файл читается локально в браузере и никуда не отправляется.
+      Для больших файлов браузеру нужно больше памяти.</p></div>`;
+  if (current === "about") view.innerHTML = `
+    <div class="card"><h2>DANTATOOL WEB</h2>
+      <p class="note">Веб-версия десктопного DantaTool 3.0. Работает на Python-бэкенде:
+      телефон, контакты, IP, DNS, WHOIS, HTTP/TLS, владелец, аудит безопасности, поддомены.
+      Текстовые инструменты, пароли и хэши считаются в браузере.</p>
+      <p class="note">В веб-версии намеренно нет: локальных интерфейсов, ipconfig, слушающих портов,
+      поиска хостов в подсети, EXIF с диска и сканирования портов — это десктопные функции,
+      а публичный сервер не должен сканировать чужие сети.</p>
+      <p class="note">Перед публикацией задайте HTTPS и лимиты на прокси/хосте. Не запускайте
+      аудит чужих сайтов без разрешения.</p></div>`;
+  bind();
+}
+
+function bind(){
+  const go = $("#go");
+  if (current === "ip" && go) go.onclick = () => run(go, "/api/ip", {q: $("#q").value, online: $("#online").checked});
+  if (current === "phone" && go) go.onclick = () => run(go, "/api/phone", {q: $("#q").value});
+  if (current === "contacts" && go) go.onclick = () => {
+    const q = $("#q").value.trim();
+    run(go, q.includes("@") ? "/api/email" : "/api/phone", {q});
+  };
+  if (current === "owner" && go) go.onclick = () => run(go, "/api/owner", {url: $("#q").value});
+  if (current === "security" && go) go.onclick = () => run(go, "/api/security", {url: $("#q").value});
+  if (current === "domain"){
+    document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+      const q = $("#q").value.trim(), type = $("#rtype").value;
+      const map = {
+        dns: ["/api/dns", {domain:q, type, mode:"one"}],
+        whois: ["/api/whois", {domain:q}],
+        http: ["/api/http", {url:q}],
+        tls: ["/api/tls", {host:q.replace(/^https?:\/\//,"").split("/")[0]}],
+        subs: ["/api/subdomains", {domain:q}],
+        mail: ["/api/mail", {domain:q}],
+        prop: ["/api/prop", {domain:q}],
+        tech: ["/api/tech", {url:q}]
+      };
+      const [path, body] = map[b.dataset.act];
+      run(b, path, body);
+    });
+  }
+  if (current === "text"){
+    document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => {
+      try { setOut(textOp(b.dataset.op, $("#tx").value)); }
+      catch(e){ setOut("Ошибка: " + e.message); }
+    });
+  }
+  if (current === "password"){
+    const pw = $("#pw"), bar = $("#bar");
+    const update = () => {
+      const r = strength(pw.value);
+      bar.style.width = (r.score * 10) + "%";
+      bar.style.background = r.color;
+    };
+    pw.oninput = update; update();
+    $("#check").onclick = () => setOut(strength(pw.value).text);
+    $("#gen").onclick = () => {
+      const len = Math.max(8, Math.min(64, parseInt($("#len").value || "20", 10) || 20));
+      const sets = [...document.querySelectorAll(".cls:checked")].map(x => x.value);
+      setOut(generate(len, sets));
+      update();
+    };
+    $("#phrase").onclick = () => setOut(passphrase());
+    $("#hibp").onclick = async () => {
+      if (!pw.value) return setOut("Введите пароль.");
+      setOut("Проверяю HIBP…");
+      try { setOut(await hibp(pw.value)); } catch(e){ setOut("HIBP: " + e.message); }
+    };
+  }
+  if (current === "hash" && go) go.onclick = async () => {
+    const f = $("#file").files[0];
+    if (!f) return setOut("Выберите файл.");
+    go.disabled = true; go.textContent = "Считаю…"; setOut("Считаю SHA-256…");
+    try {
+      const buf = await f.arrayBuffer();
+      const hash = await crypto.subtle.digest("SHA-256", buf);
+      setOut(`Файл: ${f.name}\nРазмер: ${f.size} байт\nSHA-256: ${hex(hash)}`);
+    } catch(e){ setOut("Ошибка: " + e.message); }
+    finally { go.disabled = false; go.textContent = "Считать SHA-256"; }
+  };
+}
+
+function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,"0")).join(""); }
+function utf8(s){ return new TextEncoder().encode(s); }
+function fromUtf8(b){ return new TextDecoder().decode(b); }
+function b64e(s){ let bin = ""; utf8(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); }
+function b64d(s){ const bin = atob(s.trim()); return fromUtf8(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+
+function textOp(op, src){
+  if (op === "hex_e") return [...utf8(src)].map(b => b.toString(16).padStart(2,"0")).join("");
+  if (op === "hex_d"){ const h = src.replace(/[^0-9a-f]/gi,""); if (h.length % 2) throw new Error("нечётная длина HEX"); return fromUtf8(Uint8Array.from(h.match(/../g)||[], x => parseInt(x,16))); }
+  if (op === "b64_e") return b64e(src);
+  if (op === "b64_d") return b64d(src);
+  if (op === "url_e") return encodeURIComponent(src);
+  if (op === "url_d") return decodeURIComponent(src);
+  if (op === "json") return JSON.stringify(JSON.parse(src), null, 2);
+  if (op === "jwt"){
+    const p = src.trim().split(".");
+    if (p.length < 2) throw new Error("не похоже на JWT");
+    const dec = s => JSON.parse(fromUtf8(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")), c => c.charCodeAt(0))));
+    return JSON.stringify({header:dec(p[0]), payload:dec(p[1]), signature_present:p.length>2&&!!p[2]}, null, 2) + "\n\nПодпись не проверяется.";
+  }
+  if (op === "ts"){
+    const n = Number(src.replace(",","."));
+    let dt;
+    if (!Number.isNaN(n) && src.trim() !== "") dt = new Date(Math.abs(n) > 1e12 ? n : n*1000);
+    else dt = new Date(src);
+    if (isNaN(dt)) throw new Error("введите Unix-время или дату ISO");
+    return `Unix (сек): ${Math.floor(dt.getTime()/1000)}\nUTC: ${dt.toISOString().replace("T"," ").slice(0,19)}\nЛокально: ${dt.toLocaleString("ru-RU")}`;
+  }
+  if (op === "uuid") return crypto.randomUUID();
+  if (op === "html_e") return src.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  if (op === "html_d"){ const t = document.createElement("textarea"); t.innerHTML = src; return t.value; }
+  return "?";
+}
+
+function strength(pw){
+  const n = pw.length;
+  let charset = 0, classes = 0;
+  if (/[a-z]/.test(pw)){ charset += 26; classes++; }
+  if (/[A-Z]/.test(pw)){ charset += 26; classes++; }
+  if (/[0-9]/.test(pw)){ charset += 10; classes++; }
+  if (/[^0-9A-Za-z]/.test(pw)){ charset += 40; classes++; }
+  const entropy = n && charset > 1 ? n * Math.log2(charset) : 0;
+  const common = ["123456","password","qwerty","123456789","111111","123123","letmein","admin"].includes(pw.toLowerCase());
+  let score = 0;
+  if (n >= 8) score++; if (n >= 12) score++; if (n >= 16) score++;
+  score += Math.min(classes, 4); if (common) score = 0; score = Math.min(score, 10);
+  const color = score < 4 ? "#ff174f" : score < 7 ? "#ffd166" : "#00e879";
+  const verdict = score < 3 ? "Очень слабый" : score < 5 ? "Слабый" : score < 7 ? "Средний" : score < 9 ? "Сильный" : "Отличный";
+  return {score, color, text:`Оценка: ${score}/10 — ${verdict}\nДлина: ${n}\nЭнтропия: ${entropy.toFixed(1)} бит\nСловарь частых: ${common ? "ДА" : "нет"}`};
+}
+
+function generate(len, sets){
+  const pools = {
+    lower:"abcdefghijklmnopqrstuvwxyz", upper:"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    digits:"0123456789", symbols:"!@#$%^&*()-_=+[]{};:,.?/"
+  };
+  const chosen = sets.filter(s => pools[s]).map(s => pools[s]);
+  if (!chosen.length) throw new Error("выберите хотя бы один набор");
+  const all = chosen.join("");
+  const out = chosen.map(p => p[Math.floor(Math.random()*p.length)]);
+  while (out.length < len) out.push(all[Math.floor(Math.random()*all.length)]);
+  return out.sort(() => Math.random() - .5).join("");
+}
+
+function passphrase(){
+  const words = "amber anchor apple arrow atlas autumn beacon birch blaze bloom boulder breeze bridge bronze brook cactus candle canyon cedar chalk cherry cinder cliff cloud cobalt comet copper coral cosmos creek crimson crystal dawn delta desert drift eagle echo ember falcon feather field flame flint forest frost galaxy garden glacier granite grape harbor hazel heron honey indigo island ivory jade jasper jungle kettle lagoon lantern lemon lilac lotus lunar maple marble meadow meteor mint mirror mist moon moss nectar nickel noble north oasis ocean olive onyx opal orbit orchid otter pearl pebble pepper pine planet plum polar pond prism quartz quill rain raven reef ridge river robin rock rose ruby sage sail sand sapphire scarlet shadow shell silver sky slate snow solar spark spring spruce star steel stone storm stream summit sun sunset swamp swift thyme tide tiger timber topaz trail tulip valley velvet violet walnut wave willow wind winter wolf wood zephyr".split(" ");
+  const picked = Array.from({length:4}, () => words[Math.floor(Math.random()*words.length)]);
+  return picked.join("-") + "-" + (10 + Math.floor(Math.random()*90));
+}
+
+async function hibp(pw){
+  const hash = hex(await crypto.subtle.digest("SHA-1", utf8(pw))).toUpperCase();
+  const prefix = hash.slice(0,5), suffix = hash.slice(5);
+  const r = await fetch("https://api.pwnedpasswords.com/range/" + prefix);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const text = await r.text();
+  const line = text.split("\n").find(l => l.trim().toUpperCase().startsWith(suffix));
+  const count = line ? parseInt(line.split(":")[1], 10) : 0;
+  return count ? `HIBP: пароль найден ${count.toLocaleString("ru-RU")} раз — смените его.` : "HIBP: совпадений в утечках не найдено.";
+}
+
+$("#nav").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]");
+  if (!b) return;
+  current = b.dataset.tab;
+  render();
+});
+render();
+</script>
+</body>
+</html>
