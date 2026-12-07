@@ -105,6 +105,18 @@ def analyze_phone(raw):
         res["kind"] = "Мобильный (РФ)"
     else:
         res["warnings"].append("Код %s не найден в офлайн-базе." % code)
+    if code == "800":
+        res["region"] = None
+        res["region_note"] = "сервисный номер, город не определяется"
+    elif code in CITY_CODES:
+        res["region"] = CITY_CODES[code].replace(" (городской)", "")
+        res["region_note"] = "определено по коду города"
+    elif code.startswith("9"):
+        res["region"] = None
+        res["region_note"] = "мобильные коды в РФ федеральные: регион по коду не определяется"
+    else:
+        res["region"] = None
+        res["region_note"] = "код не найден в офлайн-базе городов"
     return res
 
 

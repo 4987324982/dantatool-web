@@ -149,7 +149,7 @@ def _ru_type(nat):
     if code == "800":
         return "Бесплатный вызов (8-800)", ""
     if code in CITY_CODES:
-        return "Городской (%s)" % CITY_CODES[code], ""
+        return "Городской (%s)" % CITY_CODES[code].replace(" (городской)", ""), ""
     if nat[0] in "348":
         return "Городской / зоновый", "Город по коду не определён"
     return "Нестандартный код", "Проверьте код оператора/города"
@@ -225,6 +225,24 @@ def parse_phone(raw):
     res["type"] = ptype
     if note:
         res["warnings"].append(note)
+
+    # регион: только для городских кодов; мобильные коды РФ федеральные
+    region, region_note = None, ""
+    if cc == "7" and country == "Россия" and len(nat) == 10:
+        code = nat[:3]
+        if code == "800":
+            region_note = "сервисный номер, город не определяется"
+        elif code in CITY_CODES:
+            region = CITY_CODES[code].replace(" (городской)", "")
+            region_note = "определено по коду города"
+        elif nat[0] == "9":
+            region_note = "мобильные коды в РФ федеральные: регион по коду не определяется"
+        else:
+            region_note = "код не найден в офлайн-базе городов"
+    else:
+        region_note = "нет офлайн-базы регионов для этой страны"
+    res["region"] = region
+    res["region_note"] = region_note
 
     res["formatted"] = _format_phone(cc, nat, country)
 
