@@ -117,6 +117,32 @@ th{color:var(--muted);font-weight:600}
 #toast.bad{border-left-color:var(--red)}
 .tag{display:inline-block;font:10px var(--mono);border:1px solid var(--border);border-radius:4px;
   padding:1px 5px;color:var(--muted);margin-left:6px}
+.quick{position:relative}
+.quick input.bad{border-color:var(--red);box-shadow:0 0 0 1px rgba(255,23,79,.35)}
+.qpanel{position:fixed;z-index:80;background:#0c0917;border:1px solid #2b2049;border-radius:10px;
+  box-shadow:0 18px 50px rgba(0,0,0,.65);padding:5px;overflow:auto}
+.qhead{display:flex;justify-content:space-between;gap:10px;padding:6px 8px;font:9px/1.4 var(--sans);
+  letter-spacing:1.1px;color:#7a6f97;text-transform:uppercase;border-bottom:1px solid #1c1530;margin-bottom:3px}
+.qbar{display:flex;justify-content:flex-end;padding:0 4px 3px}
+.qclear{background:transparent;color:var(--muted);font-size:10px;padding:2px 6px}
+.qitem{display:flex;gap:9px;align-items:flex-start;padding:7px 8px;border-radius:7px;cursor:pointer;
+  border:1px solid transparent}
+.qitem.on{background:var(--card2);border-color:#332352}
+.qitem .qi{width:18px;flex:none;text-align:center;color:var(--cyan);font-size:12px;padding-top:2px}
+.qitem .qbody{min-width:0;display:flex;flex-direction:column}
+.qitem .qt{font-size:12.5px;line-height:1.35;color:var(--white)}
+.qitem .qs{font-size:10.5px;line-height:1.4;color:var(--muted);margin-top:1px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.qitem .qk{margin-left:auto;flex:none;color:#6f6589;font:10px var(--mono);padding-top:2px}
+.qempty{padding:10px;color:var(--muted);font-size:11.5px;line-height:1.5}
+.qfoot{padding:6px 8px 3px;margin-top:3px;border-top:1px solid #1c1530;color:#6f6589;font:9.5px var(--mono)}
+.hero .searchline{display:flex;gap:8px;margin:0 0 7px;max-width:680px;position:relative;z-index:1}
+.hero .searchline input{flex:1;font-size:13px;padding:10px 12px;background:#0a0813;border-color:#332352}
+.hero .searchline input.bad{border-color:var(--red)}
+.hero .searchline button{padding:10px 16px}
+.hero .hint{font:11px/1.5 var(--mono);color:var(--muted);margin:0 0 12px;min-height:17px;position:relative;z-index:1}
+.hero .hint b{color:var(--cyan);font-weight:600}
+@media(max-width:820px){.hero .searchline{max-width:none}}
 </style>
 </head>
 <body>
@@ -124,7 +150,7 @@ th{color:var(--muted);font-weight:600}
   <aside class="side">
     <div class="brand" id="brand"><div class="dot"></div><b>DANTA<span>TOOL</span></b></div>
     <div class="sub">NETWORK INTELLIGENCE · WEB 3.0</div>
-    <div class="quick"><input id="quick" placeholder="Телефон, e-mail, IP, домен…"><button id="quickGo" title="Быстрый переход">→</button></div>
+    <div class="quick" id="quickWrap"><input id="quick" placeholder="Поиск: телефон, IP, домен…" autocomplete="off" spellcheck="false" aria-controls="qpanel" aria-expanded="false" title="Поиск по сайту · клавиша /"><button id="quickGo" title="Найти">→</button></div>
     <nav class="nav" id="nav">
       <button data-tab="dashboard"><span class="ic">▦</span>Дашборд</button>
       <button data-tab="phone"><span class="ic">☎</span>Телефон</button>
@@ -141,7 +167,7 @@ th{color:var(--muted);font-weight:600}
       <button data-tab="settings"><span class="ic">⚙</span>Настройки</button>
       <button data-tab="about"><span class="ic">ⓘ</span>О сайте</button>
     </nav>
-    <div class="foot">v3.0 WEB · Python backend<br>только для своих систем</div>
+    <div class="foot">v3.0 WEB · Python backend<br>поиск: / · только для своих систем</div>
   </aside>
   <main>
     <div class="progress" id="progress"><i></i></div>
@@ -150,6 +176,7 @@ th{color:var(--muted);font-weight:600}
   </main>
 </div>
 <div id="toast"></div>
+<div id="qpanel" class="qpanel" role="listbox" aria-label="Результаты поиска" hidden></div>
 <script>
 "use strict";
 const TABS = {
@@ -270,9 +297,15 @@ function render(){
   bind();
   if(pending){
     const p=pending;pending=null;
-    const q=document.getElementById("q");
-    if(q){q.value=p.value;}
-    if(p.auto){const go=document.getElementById("go");if(go)setTimeout(()=>go.click(),60);}
+    const el=document.getElementById(p.input||"q");
+    if(el){
+      el.value=p.value;
+      if(!p.auto){
+        if(el.focus)el.focus();
+        if(el.scrollIntoView)el.scrollIntoView({block:"center",behavior:"smooth"});
+      }
+    }
+    if(p.auto&&p.btn){const b=$(p.btn);if(b)setTimeout(()=>b.click(),60);}
   }
 }
 
@@ -281,6 +314,8 @@ function dashboardHTML(){
   <div class="hero">
     <h2>DANTATOOL <span>3.0</span> WEB</h2>
     <p>Учебная панель сетевой аналитики: телефон, IP, DNS, WHOIS, TLS, аудит, порты, файлы и хэши. Интерфейс повторяет десктопную сборку, кроме функций, которым нужен именно ваш компьютер.</p>
+    <div class="searchline"><input id="heroQ" type="text" placeholder="Телефон, e-mail, IP, домен, URL, подсеть, хэш…" autocomplete="off" spellcheck="false" aria-label="Поиск"><button class="primary" id="heroGo">Найти</button></div>
+    <div class="hint" id="heroHint"></div>
     <div class="row">
       <button class="primary" data-go="ip">Проверить IP</button>
       <button data-go="domain">Домен</button>
@@ -606,6 +641,7 @@ function bind(){
   $$("[data-go]").forEach(b=>b.onclick=()=>navigate(b.dataset.go));
   if(current==="dashboard"){
     api("/api/myip",{}).then(j=>{setText("dashIp",j.text);}).catch(()=>setText("dashIp","нет сети"));
+    bindDashboardSearch();
   }
   if(current==="phone")bindPhone();
   if(current==="contacts")bindContacts();
@@ -1181,25 +1217,314 @@ function bindSettings(){
 }
 
 /* ------------------------------ navigation ------------------------------ */
-function navigate(tab,value,auto){
-  current=tab;pending=value!=null?{value,auto:!!auto}:null;render();
-  if(window.innerWidth<820)window.scrollTo({top:0,behavior:"smooth"});
+function openTab(tab,opts){
+  opts=opts||{};
+  current=tab;
+  if(opts.value!=null){
+    pending={value:String(opts.value),auto:!!opts.auto,input:opts.input||"q",
+      btn:opts.btn!==undefined?opts.btn:(opts.auto?"#go":null)};
+  }else pending=null;
+  render();
+  if(window.innerWidth<820&&!(opts.value!=null&&opts.auto===false))window.scrollTo({top:0,behavior:"smooth"});
 }
+function navigate(tab,value,auto){openTab(tab,{value,auto});}
 $("#nav").addEventListener("click",e=>{
   const b=e.target.closest("button[data-tab]");if(!b)return;
   navigate(b.dataset.tab);
 });
 $("#brand").onclick=()=>navigate("dashboard");
-$("#quickGo").onclick=quickSearch;
-$("#quick").addEventListener("keydown",e=>{if(e.key==="Enter")quickSearch();});
-function quickSearch(){
-  const v=inputVal("quick");if(!v)return;
-  const bare=v.replace(/^https?:\/\//i,"").split("/")[0];
-  let tab="domain";
-  if(v.includes("@"))tab="contacts";
-  else if(/^\d{1,3}(\.\d{1,3}){3}$/.test(bare)||(!v.includes("://")&&/^[0-9a-f:]+$/i.test(v)&&v.includes(":")))tab="ip";
-  else if(/^[+\d][\d\s()\-]{6,}$/.test(v))tab="phone";
-  navigate(tab,tab==="ip"?bare:v,true);
+
+/* ------------------------------ поиск ------------------------------ */
+const SECTION_KEYS={
+  dashboard:"дашборд главная обзор старт сводка",
+  phone:"телефон номер оператор мобильный код страны разбор",
+  contacts:"контакты почта email e-mail mx домен письма ящик",
+  ip:"ip адрес гео провайдер asn ptr whois риск vpn",
+  domain:"домен dns whois tls сертификат поддомены http сайт резолвер",
+  security:"безопасность аудит csp hsts заголовки cookies уязвимость",
+  owner:"владелец хостинг регистратор сервер дата-центр",
+  network:"сеть порты ping traceroute подсеть cidr сканирование",
+  files:"файлы хэш hash md5 sha exif сравнение сумма",
+  password:"пароль пароли энтропия генератор утечки надежность",
+  text:"текст base64 hex url json jwt время uuid html кодировка",
+  history:"история запросы журнал",
+  settings:"настройки таймаут параметры",
+  about:"о сайте ограничения возможности"
+};
+const HASH_ALGO={32:"MD5",40:"SHA-1",56:"SHA-224",64:"SHA-256",96:"SHA-384",128:"SHA-512"};
+const EMAIL_RE=/^[^\s@]+@(?:[a-z0-9а-яё-]+\.)+[a-zа-яё]{2,24}$/i;
+const DOMAIN_RE=/^(?=.{1,253}$)(?:[a-z0-9а-яё](?:[a-z0-9а-яё-]{0,61}[a-z0-9а-яё])?\.)+[a-zа-яё]{2,24}$/i;
+const SEARCH_EXAMPLES=[["+7 916 123-45-67","телефон"],["8.8.8.8","IP"],["example.com","домен"],
+  ["https://example.com","URL"],["192.168.1.0/24","подсеть"],["d41d8cd98f00b204e9800998ecf8427e","хэш"]];
+let searches=storeGet("searches",[]);
+
+function addSearch(q){
+  q=(q||"").trim();if(!q)return;
+  searches=[q].concat(searches.filter(x=>x!==q)).slice(0,10);
+  storeSet("searches",searches);
+}
+function isIPv4(v){
+  const p=v.split(".");
+  return p.length===4&&p.every(x=>/^\d{1,3}$/.test(x)&&Number(x)<=255);
+}
+function isIPv6(v){
+  if(v.indexOf(":")<0||!/^[0-9a-f:.]+$/i.test(v))return false;
+  if((v.match(/::/g)||[]).length>1)return false;
+  const parts=v.split("::");
+  return parts.length===1?v.split(":").length===8:true;
+}
+function qItem(icon,title,sub,run){return {icon,title,sub,run};}
+function detectQuery(raw){
+  const v=(raw||"").trim();
+  const none={kind:"unknown",label:"Не распознано",hint:"",value:v,actions:[]};
+  if(!v)return none;
+  if(/^https?:\/\/\S+$/i.test(v)){
+    const host=cleanHost(v)||v;
+    return {kind:"url",label:"URL",hint:"аудит, владелец, файлы сайта",value:v,actions:[
+      qItem("⛨","Аудит URL","HTTPS, HSTS, CSP, cookies, методы",()=>openTab("security",{value:v,auto:true})),
+      qItem("⌖","Владелец и сервер",host,()=>openTab("owner",{value:v,auto:true})),
+      qItem("⌘","Домен и DNS",host,()=>openTab("domain",{value:host,auto:true})),
+      qItem("▤","Файлы сайта","robots, sitemap, security.txt",()=>openTab("domain",{value:host,btn:'[data-act="files"]',auto:true}))
+    ]};
+  }
+  if(/^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/.test(v)&&isIPv4(v.split("/")[0])){
+    const first=v.split("/")[0];
+    return {kind:"cidr",label:"Подсеть",hint:"маска, диапазон, broadcast",value:v,actions:[
+      qItem("⇄","Рассчитать подсеть","адресов, маска, диапазон, broadcast",()=>openTab("network",{value:v,input:"cidr",btn:"#cidrGo",auto:true})),
+      qItem("◎","Проверить первый адрес",first,()=>openTab("ip",{value:first,auto:true}))
+    ]};
+  }
+  if(isIPv4(v))return {kind:"ip",label:"IPv4",hint:"гео, ISP/ASN, PTR, WHOIS",value:v,actions:[
+    qItem("◎","Досье на IP","тип, гео, провайдер, PTR, WHOIS",()=>openTab("ip",{value:v,auto:true})),
+    qItem("⇄","Ping с сервера","ICMP или TCP 443/80/53",()=>openTab("network",{value:v,input:"pingHost",btn:"#pingGo",auto:true})),
+    qItem("⚑","Проверить порты","нужно подтверждение, что узел ваш",()=>{
+      openTab("network",{value:v,input:"phost",btn:null,auto:false});
+      toast("Подтвердите разрешение и нажмите «Сканировать»");
+    })
+  ]};
+  if(isIPv6(v))return {kind:"ip",label:"IPv6",hint:"тип, гео, PTR, WHOIS",value:v,actions:[
+    qItem("◎","Досье на IP","тип, гео, провайдер, PTR, WHOIS",()=>openTab("ip",{value:v,auto:true})),
+    qItem("⇄","Ping с сервера","ICMP или TCP-проверка",()=>openTab("network",{value:v,input:"pingHost",btn:"#pingGo",auto:true}))
+  ]};
+  if(v.indexOf("/")>0){
+    const candidate=v.split("?")[0].split("#")[0].split("/")[0];
+    if(DOMAIN_RE.test(candidate)){
+      const host=candidate;
+      return {kind:"url",label:"Сайт",hint:"аудит, владелец, файлы сайта",value:v,actions:[
+        qItem("⛨","Аудит URL","HTTPS, HSTS, CSP, cookies, методы",()=>openTab("security",{value:asUrl(v),auto:true})),
+        qItem("⌖","Владелец и сервер",host,()=>openTab("owner",{value:asUrl(v),auto:true})),
+        qItem("⌘","Домен и DNS",host,()=>openTab("domain",{value:host,auto:true})),
+        qItem("▤","Файлы сайта","robots, sitemap, security.txt",()=>openTab("domain",{value:host,btn:'[data-act="files"]',auto:true}))
+      ]};
+    }
+  }
+  const h=v.toLowerCase();
+  if(HASH_ALGO[h.length]&&/^[a-f0-9]+$/.test(h)){
+    const algo=HASH_ALGO[h.length];
+    return {kind:"hash",label:algo,hint:h.length+" hex-символов",value:v,actions:[
+      qItem("▤","Сверить с файлом","выберите файл — хэш уже подставлен",()=>{
+        openTab("files",{value:v,input:"expected",btn:null,auto:false});
+        toast("Выберите файл и нажмите «Сверить»");
+      }),
+      qItem("⌁","Открыть раздел хэшей","MD5/SHA, сверка, сравнение, EXIF",()=>openTab("files"))
+    ]};
+  }
+  if(/^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(v))return {kind:"jwt",label:"JWT",hint:"header и payload без проверки подписи",value:v,actions:[
+    qItem("⌁","Разобрать JWT","header, payload, наличие подписи",()=>openTab("text",{value:v,input:"tx",btn:'[data-op="jwt"]',auto:true}))
+  ]};
+  if(EMAIL_RE.test(v)){
+    const domain=v.split("@")[1].toLowerCase();
+    return {kind:"email",label:"E-mail",hint:"синтаксис, MX, одноразовые домены",value:v,actions:[
+      qItem("✉","Проверить e-mail","синтаксис, MX, провайдер, опечатки",()=>openTab("contacts",{value:v,auto:true})),
+      qItem("⌘","DNS домена почты",domain,()=>openTab("domain",{value:domain,auto:true}))
+    ]};
+  }
+  if(/^[+]?[\d\s()\-]+$/.test(v)){
+    const digits=(v.match(/\d/g)||[]).join("");
+    if(digits.length>=7&&digits.length<=15){
+      return {kind:"phone",label:"Телефон",hint:digits.length+" цифр · страна, оператор, формат",value:v,actions:[
+        qItem("☎","Разобрать номер","страна, оператор, тип, E.164",()=>openTab("phone",{value:v,auto:true})),
+        qItem("✉","Проверить как контакт","формат и оператор",()=>openTab("contacts",{value:v,auto:true}))
+      ]};
+    }
+  }
+  if(DOMAIN_RE.test(v)){
+    const host=v.replace(/\.$/,"");
+    return {kind:"domain",label:"Домен",hint:"DNS, WHOIS, TLS, аудит",value:host,actions:[
+      qItem("⌘","DNS-записи","A, AAAA, MX, TXT, NS, SOA",()=>openTab("domain",{value:host,auto:true})),
+      qItem("⌖","WHOIS","регистратор, даты, статусы",()=>openTab("domain",{value:host,btn:'[data-act="whois"]',auto:true})),
+      qItem("⛨","TLS-сертификат","цепочка, срок, SAN, протокол",()=>openTab("domain",{value:host,btn:'[data-act="tls"]',auto:true})),
+      qItem("◈","Аудит сайта","HTTPS, HSTS, CSP, cookies",()=>openTab("domain",{value:host,btn:'[data-act="audit"]',auto:true})),
+      qItem("⌖","Владелец и хостинг","ASN, провайдер, регистратор",()=>openTab("owner",{value:host,auto:true})),
+      qItem("⌁","Поддомены","публичные CT-логи crt.sh",()=>openTab("domain",{value:host,btn:'[data-act="subs"]',auto:true}))
+    ]};
+  }
+  return none;
+}
+function sectionMatches(q){
+  const s=q.toLowerCase().trim();
+  if(s.length<2)return [];
+  const out=[];
+  for(const [tab,info] of Object.entries(TABS)){
+    const hay=(info[0]+" "+info[1]+" "+(SECTION_KEYS[tab]||"")).toLowerCase();
+    if(hay.indexOf(s)>=0)out.push(qItem("▦",info[0],"раздел · "+info[1],()=>openTab(tab)));
+  }
+  return out.slice(0,6);
+}
+function buildSearchItems(raw){
+  const q=(raw||"").trim();
+  const d=detectQuery(q);
+  let items=[];
+  if(!q){
+    items=searches.length
+      ?searches.map(s=>qItem("↺",s,"недавний запрос",()=>applyPrimary(s)))
+      :SEARCH_EXAMPLES.map(ex=>qItem("◇",ex[0],"пример · "+ex[1],()=>applyPrimary(ex[0])));
+    return {d,items};
+  }
+  items=d.kind==="unknown"?sectionMatches(q):d.actions.slice();
+  return {d,items};
+}
+
+const quickEl=$("#quick"),quickPanel=$("#qpanel");
+let qItems=[],qActive=0;
+
+function positionQuickPanel(){
+  if(!quickEl||!quickPanel)return;
+  const r=quickEl.getBoundingClientRect();
+  const w=Math.min(470,Math.max(280,window.innerWidth-24));
+  quickPanel.style.width=w+"px";
+  quickPanel.style.left=Math.max(12,Math.min(r.left,window.innerWidth-w-12))+"px";
+  quickPanel.style.top=Math.round(r.bottom+6)+"px";
+  quickPanel.style.maxHeight=Math.max(160,Math.min(460,window.innerHeight-r.bottom-24))+"px";
+}
+function renderQuickPanel(){
+  if(!quickEl||!quickPanel)return;
+  const raw=quickEl.value.trim();
+  const built=buildSearchItems(raw),d=built.d;
+  qItems=built.items;
+  if(qActive>=qItems.length)qActive=qItems.length?qItems.length-1:-1;
+  if(qActive<0&&qItems.length)qActive=0;
+  let html="";
+  if(raw){
+    html+=`<div class="qhead"><span>${esc(d.label)}${d.hint?" · "+esc(d.hint):""}</span><span>${qItems.length||"—"}</span></div>`;
+  }else{
+    html+=`<div class="qhead"><span>Поиск по сайту</span><span>${searches.length?"недавние":"примеры"}</span></div>`;
+  }
+  if(!raw&&searches.length)html+=`<div class="qbar"><button type="button" class="qclear" data-qclear>Очистить историю</button></div>`;
+  if(!qItems.length){
+    html+=`<div class="qempty">${raw?"Ничего не найдено. Поддерживаются телефон, e-mail, IP, домен, URL, подсеть и хэш.":"Начните вводить запрос — тип определится автоматически."}</div>`;
+  }else{
+    html+=qItems.map((it,i)=>`<div class="qitem${i===qActive?" on":""}" data-qi="${i}" role="option" aria-selected="${i===qActive}">
+      <span class="qi">${esc(it.icon||"•")}</span>
+      <span class="qbody"><span class="qt">${esc(it.title)}</span>${it.sub?`<span class="qs">${esc(it.sub)}</span>`:""}</span>
+      <span class="qk">${i===qActive?"↵":""}</span></div>`).join("");
+    html+=`<div class="qfoot">↑↓ — выбор · Enter — открыть · Esc — закрыть</div>`;
+  }
+  quickPanel.innerHTML=html;
+  positionQuickPanel();
+  quickPanel.hidden=false;
+  quickEl.setAttribute("aria-expanded","true");
+  quickEl.classList.toggle("bad",!!raw&&d.kind==="unknown"&&!qItems.length);
+}
+function closeQuickPanel(){
+  if(!quickPanel)return;
+  quickPanel.hidden=true;qActive=-1;quickEl.setAttribute("aria-expanded","false");
+}
+function paintQuickActive(){
+  $$(".qitem",quickPanel).forEach(el=>{
+    const on=Number(el.dataset.qi)===qActive;
+    el.classList.toggle("on",on);
+    el.setAttribute("aria-selected",String(on));
+    const k=el.querySelector(".qk");if(k)k.textContent=on?"↵":"";
+  });
+  const on=quickPanel.querySelector(".qitem.on");
+  if(on&&on.scrollIntoView)on.scrollIntoView({block:"nearest"});
+}
+function runQuickItem(i){
+  const it=qItems[i];if(!it)return;
+  const raw=quickEl.value.trim();
+  if(raw)addSearch(raw);
+  closeQuickPanel();quickEl.blur();
+  it.run();
+}
+function applyPrimary(q){
+  q=(q||"").trim();if(!q)return;
+  quickEl.value=q;
+  const built=buildSearchItems(q);
+  if(!built.items.length){renderQuickPanel();return;}
+  addSearch(q);closeQuickPanel();quickEl.blur();
+  built.items[0].run();
+}
+function focusQuickSearch(){
+  if(!quickEl)return;
+  quickEl.focus();quickEl.select();
+  qActive=0;renderQuickPanel();
+}
+
+if(quickEl&&quickPanel){
+  quickEl.addEventListener("focus",()=>{qActive=0;renderQuickPanel();});
+  quickEl.addEventListener("input",()=>{qActive=0;renderQuickPanel();});
+  quickEl.addEventListener("keydown",e=>{
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      if(quickPanel.hidden)renderQuickPanel();
+      if(!qItems.length)return;
+      e.preventDefault();
+      qActive=(qActive+(e.key==="ArrowDown"?1:-1)+qItems.length)%qItems.length;
+      paintQuickActive();
+    }else if(e.key==="Enter"){
+      e.preventDefault();
+      if(quickPanel.hidden)renderQuickPanel();
+      if(qItems.length)runQuickItem(qActive<0?0:qActive);
+    }else if(e.key==="Escape"){
+      closeQuickPanel();quickEl.blur();
+    }
+  });
+  quickEl.addEventListener("blur",()=>{setTimeout(()=>{if(document.activeElement!==quickEl)closeQuickPanel();},140);});
+  quickPanel.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")e.preventDefault();});
+  quickPanel.addEventListener("click",e=>{
+    const clear=e.target.closest("[data-qclear]");
+    if(clear){searches=[];storeSet("searches",searches);qActive=0;renderQuickPanel();quickEl.focus();return;}
+    const it=e.target.closest("[data-qi]");
+    if(it)runQuickItem(Number(it.dataset.qi));
+  });
+  document.addEventListener("pointerdown",e=>{
+    if(quickPanel.hidden)return;
+    if(quickEl.contains(e.target)||quickPanel.contains(e.target))return;
+    closeQuickPanel();
+  });
+  window.addEventListener("resize",()=>{if(!quickPanel.hidden)positionQuickPanel();});
+  window.addEventListener("scroll",()=>{if(!quickPanel.hidden)positionQuickPanel();},true);
+  $("#quickGo").onclick=()=>{
+    if(quickEl.value.trim())applyPrimary(quickEl.value);
+    else focusQuickSearch();
+  };
+  document.addEventListener("keydown",e=>{
+    const t=e.target,tag=(t.tagName||"").toLowerCase();
+    const typing=tag==="input"||tag==="textarea"||tag==="select"||t.isContentEditable;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();focusQuickSearch();return;}
+    if(e.key==="/"&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();focusQuickSearch();}
+  });
+}
+
+function bindDashboardSearch(){
+  const inp=$("#heroQ"),btn=$("#heroGo"),hint=$("#heroHint");
+  if(!inp||!btn)return;
+  const sample="Например: +7 916 123-45-67 · 8.8.8.8 · example.com · https://example.com · 192.168.1.0/24 · d41d8cd98f00b204e9800998ecf8427e";
+  const update=()=>{
+    const v=inp.value.trim(),d=detectQuery(v);
+    hint.innerHTML=v?`<b>${esc(d.label)}</b>${d.hint?" — "+esc(d.hint):""}`:sample;
+    inp.classList.toggle("bad",!!v&&d.kind==="unknown");
+  };
+  const go=()=>{
+    const v=inp.value.trim();if(!v)return;
+    const built=buildSearchItems(v);
+    if(!built.items.length){update();return toast("Не удалось распознать запрос",false);}
+    addSearch(v);built.items[0].run();
+  };
+  inp.addEventListener("input",update);
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go();}});
+  btn.onclick=go;
+  update();
 }
 document.addEventListener("keydown",e=>{
   if(!e.altKey)return;
