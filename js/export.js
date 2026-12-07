@@ -100,6 +100,7 @@
     var titleLines = wrapLine(cleanTitle, mono, titleFontSize, maxW).slice(0, 2);
     for (var i = 0; i < titleLines.length; i++) {
       page.drawText(titleLines[i], { x: MARGIN, y: y - titleFontSize, size: titleFontSize, color: ink });
+      page.drawText(titleLines[i], { x: MARGIN + 0.45, y: y - titleFontSize, size: titleFontSize, color: ink });
       y -= titleFontSize + 4;
     }
     var meta = "DANTATOOL Web 3.0  ·  " + new Date().toLocaleString("ru-RU");
@@ -118,7 +119,7 @@
           page = doc.addPage(PAGE);
           pages.push(page);
           page.setFont(mono);
-          y = PAGE[1] - MARGIN;
+          y = PAGE[1] - MARGIN - 22;
         }
         if (chunks[c]) {
           page.drawText(chunks[c], { x: MARGIN, y: y, size: bodySize, color: ink });
@@ -129,6 +130,17 @@
 
     var total = pages.length;
     pages.forEach(function (p, idx) {
+      if (idx > 0) {
+        var runHead = "DANTATOOL · " + cleanTitle;
+        if (runHead.length > 82) runHead = runHead.slice(0, 81) + "…";
+        p.drawText(runHead, { x: MARGIN, y: PAGE[1] - 30, size: 6.5, color: muted });
+        p.drawLine({
+          start: { x: MARGIN, y: PAGE[1] - 37 },
+          end: { x: PAGE[0] - MARGIN, y: PAGE[1] - 37 },
+          thickness: 0.4,
+          color: soft
+        });
+      }
       p.drawLine({
         start: { x: MARGIN, y: MARGIN - 10 },
         end: { x: PAGE[0] - MARGIN, y: MARGIN - 10 },

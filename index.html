@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050509">
+<meta name="description" content="DANTATOOL Web 3.0 — сетевая аналитика: телефон, IP, DNS, WHOIS, TLS, аудит сайта, порты, файлы и пароли. Сетевые проверки выполняются на сервере, файлы и пароли обрабатываются в браузере.">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DANTATOOL Web 3.0 — сетевая аналитика">
+<meta property="og:description" content="Телефон, IP, DNS, WHOIS, TLS, аудит, порты, файлы и хэши, пароли. Отчёты в TXT, DOCX, PDF и HTML.">
+<meta property="og:image" content="https://dantatool-web.onrender.com/icon-512.png">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -95,7 +101,7 @@ th{color:var(--muted);font-weight:600}
 .hero h2{font-size:24px;margin:0 0 4px;letter-spacing:.5px}
 .hero h2 span{color:var(--red)}
 .hero p{color:var(--muted);margin:0 0 14px;font-size:12.5px;max-width:720px}
-.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 @media(max-width:900px){.statgrid{grid-template-columns:1fr 1fr}}
 .stat{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:11px 12px;min-width:0}
 .stat b{display:block;font:7px/1.4 var(--sans);letter-spacing:1.2px;color:var(--muted);font-weight:700}
@@ -143,15 +149,30 @@ th{color:var(--muted);font-weight:600}
 .hero .hint{font:11px/1.5 var(--mono);color:var(--muted);margin:0 0 12px;min-height:17px;position:relative;z-index:1}
 .hero .hint b{color:var(--cyan);font-weight:600}
 @media(max-width:820px){.hero .searchline{max-width:none}}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.noscript{max-width:640px;margin:80px auto;padding:20px;border:1px solid var(--border);border-left:3px solid var(--red);
+  border-radius:10px;background:var(--card);color:var(--muted);font:14px/1.6 var(--sans)}
+.noscript b{color:var(--white)}
+@media print{
+  body{background:#fff;color:#000}
+  .side,.qpanel,#toast,.progress,button,.outbar,.searchline,.hero .row{display:none!important}
+  main{padding:0;max-width:none}
+  header h1,header p{color:#000}
+  .card,.hero,.stat{background:#fff;border-color:#bbb;box-shadow:none;break-inside:auto}
+  .hero h2 span,.hero h2{color:#000}
+  pre{background:#fff;color:#000;border:1px solid #bbb;max-height:none;white-space:pre-wrap}
+  .stat span,.stat b{color:#000}
+}
 </style>
 </head>
 <body>
+<noscript><div class="noscript"><b>Для работы нужен JavaScript.</b><br>Откройте сайт в браузере с включённым JavaScript — без него проверки и экспорт не запустятся.</div></noscript>
 <div class="app">
   <aside class="side">
     <div class="brand" id="brand"><div class="dot"></div><b>DANTA<span>TOOL</span></b></div>
     <div class="sub">NETWORK INTELLIGENCE · WEB 3.0</div>
     <div class="quick" id="quickWrap"><input id="quick" placeholder="Поиск: телефон, IP, домен…" autocomplete="off" spellcheck="false" aria-controls="qpanel" aria-expanded="false" title="Поиск по сайту · клавиша /"><button id="quickGo" title="Найти">→</button></div>
-    <nav class="nav" id="nav">
+    <nav class="nav" id="nav" aria-label="Разделы сайта">
       <button data-tab="dashboard"><span class="ic">▦</span>Дашборд</button>
       <button data-tab="phone"><span class="ic">☎</span>Телефон</button>
       <button data-tab="contacts"><span class="ic">✉</span>Контакты</button>
@@ -170,12 +191,12 @@ th{color:var(--muted);font-weight:600}
     <div class="foot">v3.0 WEB · Python backend<br>поиск: / · только для своих систем</div>
   </aside>
   <main>
-    <div class="progress" id="progress"><i></i></div>
+    <div class="progress" id="progress" aria-hidden="true"><i></i></div>
     <header><h1 id="title"></h1><p id="subtitle"></p></header>
     <div id="view"></div>
   </main>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="qpanel" class="qpanel" role="listbox" aria-label="Результаты поиска" hidden></div>
 <script src="/js/export.js"></script>
 <script>
@@ -353,6 +374,7 @@ function dashboardHTML(){
     <div class="stat"><b>ЧАСОВОЙ ПОЯС</b><span>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone||"—")}</span></div>
     <div class="stat"><b>БРАУЗЕР</b><span title="${esc(navigator.userAgent)}">${esc(navigator.userAgent.split(") ")[0].slice(0,30))}</span></div>
     <div class="stat"><b>ЗАПИСЕЙ В ИСТОРИИ</b><span>${history.length}</span></div>
+    <div class="stat"><b>СЕРВЕР ПРОВЕРОК</b><span id="dashSrv">…</span></div>
   </div>
   <div class="card"><h2>БЫСТРЫЙ СТАРТ</h2>
     <div class="kv">
@@ -521,6 +543,14 @@ function networkHTML(){
   <div class="card"><h2>TCP-ПОРТЫ</h2>
     <p class="note">Проверка доступности портов с сервера. Запускайте только для своих узлов или с разрешения владельца.</p>
     <div class="row"><input type="text" id="phost" placeholder="example.com" value="example.com">
+      <select id="portPreset" style="max-width:190px" aria-label="Набор портов">
+        <option value="common">частые</option>
+        <option value="web">веб</option>
+        <option value="mail">почта</option>
+        <option value="db">базы данных</option>
+        <option value="remote">удалённый доступ</option>
+        <option value="custom">свой список</option>
+      </select>
       <input type="text" id="ports" placeholder="common" value="common" style="max-width:160px"></div>
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="own"> подтверждаю: это мой узел или есть разрешение</label>
     <div class="row" style="margin-top:8px"><button class="primary" id="portsGo" disabled>Сканировать</button></div>
@@ -552,8 +582,8 @@ function filesHTML(){
       ${outBlock("hout","dantatool-hashes.txt")}
     </div>
     <div class="card"><h2>СВЕРКА КОНТРОЛЬНОЙ СУММЫ</h2>
-      <p class="note">Вставьте ожидаемый SHA-256 для выбранного файла.</p>
-      <input type="text" id="expected" placeholder="ожидаемый SHA-256" style="width:100%">
+      <p class="note">Вставьте ожидаемый хэш: MD5, SHA-1, SHA-224, SHA-256, SHA-384 или SHA-512. Алгоритм определится по длине.</p>
+      <input type="text" id="expected" placeholder="ожидаемый MD5 / SHA-1 / SHA-256 / SHA-512" style="width:100%">
       <div class="row" style="margin-top:8px"><button class="primary" id="verifyGo">Сверить</button></div>
       ${outBlock("vout","dantatool-verify.txt")}
     </div>
@@ -640,6 +670,7 @@ function historyHTML(){
     <div class="row" style="margin-top:8px">
       <button class="primary" id="hexport">Экспорт .TXT</button>
       <button id="hexportJson">Экспорт .JSON</button>
+      <button id="hexportCsv">Экспорт .CSV</button>
       <button id="hclear">Очистить</button>
     </div>
     ${outBlock("hout","dantatool-history.txt")}
@@ -659,8 +690,10 @@ function settingsHTML(){
   <div class="card"><h2>ГОРЯЧИЕ КЛАВИШИ</h2>
     <div class="kv">
       <b>Alt + 1 … 9</b><span>переключение разделов</span>
+      <b>/</b><span>фокус на поиск по сайту</span>
+      <b>↑ ↓ и Enter</b><span>выбор подсказки поиска и запуск</span>
       <b>Enter в поле</b><span>запуск основной проверки раздела</span>
-      <b>Кнопки у отчёта</b><span>копировать или скачать .txt</span>
+      <b>Кнопки у отчёта</b><span>копировать или скачать .txt, .docx, .pdf, .html</span>
     </div>
   </div>
   <div class="card"><h2>ПРИВАТНОСТЬ</h2>
@@ -684,6 +717,10 @@ function bind(){
   $$("[data-go]").forEach(b=>b.onclick=()=>navigate(b.dataset.go));
   if(current==="dashboard"){
     api("/api/myip",{}).then(j=>{setText("dashIp",j.text);}).catch(()=>setText("dashIp","нет сети"));
+    const t0=performance.now();
+    fetch("/api/health",{cache:"no-store"}).then(r=>r.json()).then(()=>{
+      const e=$("#dashSrv");if(e){e.textContent="онлайн · "+Math.round(performance.now()-t0)+" мс";e.style.color="var(--green)";}
+    }).catch(()=>{const e=$("#dashSrv");if(e){e.textContent="нет связи";e.style.color="var(--red)";}});
     bindDashboardSearch();
   }
   if(current==="phone")bindPhone();
@@ -789,6 +826,13 @@ function bindDomain(){
 }
 
 function bindNetwork(){
+  const presets={common:"common",web:"80,443,8080,8443",mail:"25,110,143,465,587,993,995",
+    db:"1433,3306,5432,6379,27017",remote:"22,23,3389,5900"};
+  const ps=$("#portPreset"),pi=$("#ports");
+  if(ps&&pi){
+    ps.onchange=()=>{const v=ps.value;if(v!=="custom")pi.value=presets[v];};
+    pi.oninput=()=>{ps.value="custom";};
+  }
   $("#localInfo").onclick=e=>run(e.target,"/api/local",{},"lout","Сервер","информация");
   $("#localConfig").onclick=e=>run(e.target,"/api/local-config",{},"lout","Сервер","конфигурация сети");
   $("#localPorts").onclick=e=>run(e.target,"/api/local-ports",{},"lout","Сервер","слушающие порты");
@@ -946,13 +990,23 @@ function bindFiles(){
     finally{btn.disabled=false;btn.textContent="Считать хэши";stopProgress();}
   };
   $("#verifyGo").onclick=async e=>{
-    const f=$("#file").files[0];const exp=inputVal("expected").toLowerCase();
+    const f=$("#file").files[0];const exp=inputVal("expected").toLowerCase().replace(/\s+/g,"");
     if(!f)return toast("Сначала выберите файл",false);
-    if(!exp)return toast("Введите ожидаемый SHA-256",false);
-    const btn=e.target;btn.disabled=true;btn.textContent="Сверяю…";setText("vout","Считаю SHA-256…");startProgress();
-    try{const got=await sha("SHA-256",await f.arrayBuffer());
-      setText("vout",(got.toLowerCase()===exp?"СОВПАДАЕТ":"НЕ СОВПАДАЕТ")+"\n\nожидалось: "+exp+"\nполучено:  "+got);
-      log("Файл","сверка SHA-256",got.toLowerCase()===exp);toast(got.toLowerCase()===exp?"Сумма совпадает":"Сумма не совпадает",got.toLowerCase()===exp);
+    if(!exp)return toast("Введите ожидаемый хэш",false);
+    const spec={32:["MD5"],40:["SHA-1"],56:["SHA-224"],64:["SHA-256"],96:["SHA-384"],128:["SHA-512"]}[exp.length];
+    if(!spec)return toast("Длина хэша не подходит: нужно 32, 40, 56, 64, 96 или 128 hex-символов",false);
+    if(!/^[a-f0-9]+$/.test(exp))return toast("Хэш должен состоять из 0-9 и a-f",false);
+    const algo=spec[0];
+    const btn=e.target;btn.disabled=true;btn.textContent="Сверяю…";setText("vout","Считаю "+algo+"…");startProgress();
+    try{
+      const buf=await f.arrayBuffer();let got;
+      if(algo==="MD5")got=md5(new Uint8Array(buf));
+      else if(algo==="SHA-224")got=sha224(new Uint8Array(buf));
+      else got=await sha(algo,buf);
+      got=got.toLowerCase();
+      const ok=got===exp;
+      setText("vout",(ok?"СОВПАДАЕТ":"НЕ СОВПАДАЕТ")+"\n\nалгоритм: "+algo+"\nожидалось: "+exp+"\nполучено:  "+got);
+      log("Файл","сверка "+algo,ok);toast(ok?"Сумма совпадает":"Сумма не совпадает",ok);
     }catch(err){setText("vout","Ошибка: "+err.message);toast(err.message,false);}
     finally{btn.disabled=false;btn.textContent="Сверить";stopProgress();}
   };
@@ -1252,6 +1306,7 @@ function bindHistory(){
   $("#hreset").onclick=()=>{$("#hfilter").value="";draw();};
   $("#hexport").onclick=()=>{const text="DantaTool 3.0 — история\n\n"+history.map(r=>"["+r.time+"] "+r.action.padEnd(18)+r.summary).join("\n");download("dantatool-history.txt",text);};
   $("#hexportJson").onclick=()=>download("dantatool-history.json",JSON.stringify(history,null,2),"application/json;charset=utf-8");
+  $("#hexportCsv").onclick=()=>download("dantatool-history.csv",csvText([["Время","Действие","Детали","Статус"],...history.map(r=>[r.time,r.action,r.summary,r.ok?"OK":"ошибка"])]),"text/csv;charset=utf-8");
   $("#hclear").onclick=()=>{if(!confirm("Очистить историю в этом браузере?"))return;history=[];storeSet("history",history);draw();toast("История очищена");};
 }
 function bindSettings(){
@@ -1264,13 +1319,20 @@ function bindSettings(){
 }
 
 /* ------------------------------ navigation ------------------------------ */
+function syncQueryURL(q){
+  try{
+    const u=new URL(location.href);
+    if(q)u.searchParams.set("q",q);else u.searchParams.delete("q");
+    window.history.replaceState(null,"",u.pathname+u.search+u.hash);
+  }catch(e){}
+}
 function openTab(tab,opts){
   opts=opts||{};
   current=tab;
   if(opts.value!=null){
     pending={value:String(opts.value),auto:!!opts.auto,input:opts.input||"q",
       btn:opts.btn!==undefined?opts.btn:(opts.auto?"#go":null)};
-  }else pending=null;
+  }else{pending=null;syncQueryURL("");}
   render();
   if(window.innerWidth<820&&!(opts.value!=null&&opts.auto===false))window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -1490,7 +1552,7 @@ function paintQuickActive(){
 function runQuickItem(i){
   const it=qItems[i];if(!it)return;
   const raw=quickEl.value.trim();
-  if(raw)addSearch(raw);
+  if(raw){addSearch(raw);syncQueryURL(raw);}
   closeQuickPanel();quickEl.blur();
   it.run();
 }
@@ -1499,7 +1561,7 @@ function applyPrimary(q){
   quickEl.value=q;
   const built=buildSearchItems(q);
   if(!built.items.length){renderQuickPanel();return;}
-  addSearch(q);closeQuickPanel();quickEl.blur();
+  addSearch(q);syncQueryURL(q);closeQuickPanel();quickEl.blur();
   built.items[0].run();
 }
 function focusQuickSearch(){
@@ -1611,6 +1673,10 @@ view.addEventListener("click",e=>{
 });
 
 render();
+(function(){
+  const q=new URLSearchParams(location.search).get("q");
+  if(q&&q.trim()){quickEl.value=q.trim();applyPrimary(q.trim());}
+})();
 </script>
 </body>
 </html>
