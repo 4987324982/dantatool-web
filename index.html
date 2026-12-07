@@ -52,6 +52,7 @@ main{flex:1;min-width:0;padding:18px 26px 50px;max-width:1500px}
 header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px}
 header h1{font-size:22px;margin:0}
 header p{color:var(--muted);margin:0;font-size:12px}
+header .toplogout{margin-left:auto;align-self:center}
 .progress{position:sticky;top:0;z-index:20;height:3px;background:transparent;margin:-18px -26px 12px;
   opacity:0;transition:opacity .2s}
 .progress.on{opacity:1}
@@ -195,7 +196,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   </aside>
   <main>
     <div class="progress" id="progress" aria-hidden="true"><i></i></div>
-    <header><h1 id="title"></h1><p id="subtitle"></p></header>
+    <header><h1 id="title"></h1><p id="subtitle"></p><button id="logoutTop" class="ghost small toplogout" title="Завершить сессию">Выйти</button></header>
     <div id="view"></div>
   </main>
 </div>
@@ -255,6 +256,13 @@ async function api(path,body={}){
   try{j=await r.json();}catch(e){throw new Error("Сервер вернул не JSON");}
   if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));
   return j;
+}
+
+async function doLogout(btn){
+  const label=btn?btn.textContent:"";
+  if(btn){btn.disabled=true;btn.textContent="Выхожу…";}
+  try{await fetch("/api/logout",{method:"POST"});}catch(e){}
+  location.replace("/login");
 }
 
 async function run(btn,path,body,outId,action,summary){
@@ -1329,11 +1337,7 @@ function bindSettings(){
   };
   $("#resetSettings").onclick=()=>{settings={timeout:10,online:true,mx:true};storeSet("settings",settings);render();toast("Сброшено");};
   const lo=$("#logoutBtn");
-  if(lo)lo.onclick=async()=>{
-    lo.disabled=true;
-    try{await fetch("/api/logout",{method:"POST"});}catch(e){}
-    location.replace("/login");
-  };
+  if(lo)lo.onclick=()=>doLogout(lo);
 }
 
 /* ------------------------------ navigation ------------------------------ */
@@ -1360,6 +1364,7 @@ $("#nav").addEventListener("click",e=>{
   navigate(b.dataset.tab);
 });
 $("#brand").onclick=()=>navigate("dashboard");
+$("#logoutTop").onclick=()=>doLogout($("#logoutTop"));
 
 /* ------------------------------ поиск ------------------------------ */
 const SECTION_KEYS={
