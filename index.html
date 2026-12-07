@@ -17,6 +17,9 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>DANTATOOL Web 3.0 — сетевая аналитика</title>
+<script>
+if(/\.github\.io$/i.test(location.hostname)){location.replace("https://dantatool-web.onrender.com/");}
+</script>
 <style>
 :root{
   --bg:#050509; --panel:#0b0913; --card:#100d1c; --card2:#151226;
@@ -247,6 +250,7 @@ function log(action,summary,ok=true){
 async function api(path,body={}){
   const payload=Object.assign({},body,{timeout:settings.timeout});
   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  if(r.status===401){location.replace("/login?expired=1");throw new Error("Требуется вход");}
   let j;
   try{j=await r.json();}catch(e){throw new Error("Сервер вернул не JSON");}
   if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));
@@ -687,6 +691,10 @@ function settingsHTML(){
     <div class="row" style="margin-top:10px"><button class="primary" id="saveSettings">Сохранить</button>
       <button id="resetSettings">Сбросить</button></div>
   </div>
+  <div class="card"><h2>СЕССИЯ</h2>
+    <p class="note">Доступ открыт по коду. Выход завершит сессию в этом браузере, код останется действительным для повторного входа.</p>
+    <button id="logoutBtn" class="ghost">Выйти</button>
+  </div>
   <div class="card"><h2>ГОРЯЧИЕ КЛАВИШИ</h2>
     <div class="kv">
       <b>Alt + 1 … 9</b><span>переключение разделов</span>
@@ -718,7 +726,11 @@ function bind(){
   if(current==="dashboard"){
     api("/api/myip",{}).then(j=>{setText("dashIp",j.text);}).catch(()=>setText("dashIp","нет сети"));
     const t0=performance.now();
-    fetch("/api/health",{cache:"no-store"}).then(r=>r.json()).then(()=>{
+    fetch("/api/health",{cache:"no-store"}).then(r=>{
+      if(r.status===401){location.replace("/login?expired=1");throw new Error("auth");}
+      if(!r.ok)throw new Error("http");
+      return r.json();
+    }).then(()=>{
       const e=$("#dashSrv");if(e){e.textContent="онлайн · "+Math.round(performance.now()-t0)+" мс";e.style.color="var(--green)";}
     }).catch(()=>{const e=$("#dashSrv");if(e){e.textContent="нет связи";e.style.color="var(--red)";}});
     bindDashboardSearch();
@@ -1316,6 +1328,12 @@ function bindSettings(){
     storeSet("settings",settings);$("#timeout").value=t;toast("Настройки сохранены");log("Настройки","таймаут "+t+" с");
   };
   $("#resetSettings").onclick=()=>{settings={timeout:10,online:true,mx:true};storeSet("settings",settings);render();toast("Сброшено");};
+  const lo=$("#logoutBtn");
+  if(lo)lo.onclick=async()=>{
+    lo.disabled=true;
+    try{await fetch("/api/logout",{method:"POST"});}catch(e){}
+    location.replace("/login");
+  };
 }
 
 /* ------------------------------ navigation ------------------------------ */

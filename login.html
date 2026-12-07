@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050509">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
+<title>Вход — DANTATOOL Web 3.0</title>
+<style>
+:root{
+  --bg:#050509;--panel:#0b0913;--card:#100d1c;--border:#241a3d;--red:#ff174f;
+  --cyan:#24a9ff;--white:#eeeaff;--muted:#aaa0c4;
+  --mono:Consolas,"Cascadia Mono",monospace;--sans:"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:
+  radial-gradient(900px 500px at 15% 0%,rgba(161,0,255,.18),transparent 60%),
+  radial-gradient(700px 400px at 85% 100%,rgba(255,23,79,.12),transparent 60%),
+  var(--bg);
+  color:var(--white);font:14px/1.5 var(--sans);display:flex;align-items:center;justify-content:center;padding:20px}
+.wrap{width:100%;max-width:410px}
+.brand{display:flex;align-items:center;gap:9px;margin:0 0 14px;padding-left:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--red);box-shadow:0 0 14px var(--red)}
+.brand b{font-size:18px;letter-spacing:.5px}
+.brand span{color:var(--red)}
+.card{background:rgba(16,13,28,.92);border:1px solid var(--border);border-radius:12px;padding:22px;
+  box-shadow:0 24px 70px rgba(0,0,0,.55)}
+h1{font-size:19px;margin:0 0 6px}
+p{color:var(--muted);font-size:12.5px;margin:0 0 16px}
+form{display:flex;flex-direction:column;gap:9px}
+input{background:#151226;border:1px solid var(--border);color:var(--white);border-radius:7px;
+  padding:11px 12px;font:13px var(--mono);outline:none;letter-spacing:.4px}
+input:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(36,169,255,.18)}
+button{all:unset;background:var(--red);color:#fff;border-radius:7px;padding:11px 14px;text-align:center;
+  cursor:pointer;font:600 13px var(--sans);user-select:none}
+button:hover{background:#ff3d6b}
+button:disabled{opacity:.55;cursor:wait}
+#err{min-height:18px;margin-top:10px;color:var(--red);font-size:12px}
+.hint{margin-top:2px;color:#6f6589;font-size:10.5px;line-height:1.5}
+.foot{margin-top:14px;text-align:center;color:#5c5474;font-size:10px;letter-spacing:.4px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand"><div class="dot"></div><b>DANTA<span>TOOL</span></b></div>
+  <div class="card">
+    <h1>Вход в систему</h1>
+    <p>Введите код доступа. Код выдаёт владелец сайта.</p>
+    <form id="loginForm" autocomplete="off">
+      <input id="code" name="code" type="text" inputmode="text" maxlength="32"
+             placeholder="DT-XXXX-XXXX-XXXX" aria-label="Код доступа" autofocus spellcheck="false">
+      <button id="go" type="submit">Войти</button>
+    </form>
+    <div id="err" role="alert" aria-live="polite"></div>
+    <div class="hint">Регистр и дефисы не важны. После входа доступ сохранится в этом браузере на 7 дней.</div>
+  </div>
+  <div class="foot">DANTATOOL WEB 3.0 · ДОСТУП ПО КОДУ</div>
+</main>
+<script>
+"use strict";
+(function(){
+  var form=document.getElementById("loginForm");
+  var input=document.getElementById("code");
+  var button=document.getElementById("go");
+  var err=document.getElementById("err");
+  if(location.search.indexOf("expired=1")>=0)err.textContent="Сессия истекла. Введите код снова.";
+  form.addEventListener("submit",async function(e){
+    e.preventDefault();
+    var code=input.value.trim();
+    if(!code){err.textContent="Введите код доступа.";input.focus();return;}
+    err.textContent="";
+    button.disabled=true;button.textContent="Проверяю…";
+    try{
+      var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code})});
+      var j={};
+      try{j=await r.json();}catch(_){}
+      if(r.ok&&j.ok){location.replace("/");return;}
+      err.textContent=j.error||(r.status===429?"Слишком много попыток. Подождите.":"Неверный код доступа.");
+      input.select();
+    }catch(_){
+      err.textContent="Нет связи с сервером. Попробуйте ещё раз.";
+    }finally{
+      button.disabled=false;button.textContent="Войти";
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -5,13 +5,17 @@
 Порт: переменная окружения PORT (по умолчанию 8000).
 """
 import ipaddress
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import socket
 import subprocess
 import threading
 import time
 from collections import defaultdict, deque
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urljoin, urlparse
 
@@ -39,6 +43,80 @@ STATIC = {
 MAX_BODY = 100000
 RATE_LIMIT = 40
 RATE_WINDOW = 60.0
+
+LOGIN = os.path.join(BASE, "login.html")
+ACCESS_FILE = os.path.join(BASE, "access_codes.txt")
+SESSION_SECRET = (os.environ.get("SESSION_SECRET") or secrets.token_hex(32)).encode("utf-8")
+SESSION_COOKIE = "dt_session"
+SESSION_TTL = 7 * 24 * 3600
+LOGIN_LIMIT = 10
+LOGIN_WINDOW = 600.0
+
+
+def _load_access_hashes():
+    hashes = set()
+    try:
+        with open(ACCESS_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip().lower()
+                if not line or line.startswith("#"):
+                    continue
+                if len(line) == 64 and all(ch in "0123456789abcdef" for ch in line):
+                    hashes.add(line)
+    except Exception:
+        return set()
+    return hashes
+
+
+ACCESS_HASHES = _load_access_hashes()
+
+_login_fails = defaultdict(deque)
+_login_lock = threading.Lock()
+
+
+def _normalize_code(raw):
+    return "".join(ch for ch in str(raw).upper()
+                   if ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+
+
+def _login_allowed(ip):
+    now = time.time()
+    with _login_lock:
+        dq = _login_fails[ip]
+        while dq and now - dq[0] > LOGIN_WINDOW:
+            dq.popleft()
+        return len(dq) < LOGIN_LIMIT
+
+
+def _login_fail(ip):
+    with _login_lock:
+        _login_fails[ip].append(time.time())
+
+
+def _login_clear(ip):
+    with _login_lock:
+        _login_fails.pop(ip, None)
+
+
+def _issue_session():
+    expires = int(time.time()) + SESSION_TTL
+    payload = str(expires)
+    signature = hmac.new(SESSION_SECRET, payload.encode("ascii"), hashlib.sha256).hexdigest()
+    return payload + "." + signature
+
+
+def _session_valid(token):
+    if not token or "." not in token:
+        return False
+    payload, signature = token.split(".", 1)
+    expected = hmac.new(SESSION_SECRET, payload.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return False
+    try:
+        return int(payload) > time.time()
+    except Exception:
+        return False
+
 
 
 class SafeRequests:
@@ -486,7 +564,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, status, body, content_type="application/json; charset=utf-8"):
+    def _send(self, status, body, content_type="application/json; charset=utf-8", extra_headers=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(status)
@@ -495,27 +573,119 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        for key, value in (extra_headers or []):
+            self.send_header(key, value)
         self.end_headers()
         try:
             self.wfile.write(body)
         except Exception:
             pass
 
-    def _json(self, status, obj):
-        self._send(status, json.dumps(obj, ensure_ascii=False))
+    def _json(self, status, obj, extra_headers=None):
+        self._send(status, json.dumps(obj, ensure_ascii=False), extra_headers=extra_headers)
+
+    def _client_ip(self):
+        forwarded = self.headers.get("X-Forwarded-For", "")
+        return forwarded.split(",")[0].strip() if forwarded else self.client_address[0]
+
+    def _cookie(self, token):
+        parts = ["%s=%s" % (SESSION_COOKIE, token), "Path=/", "HttpOnly",
+                 "SameSite=Lax", "Max-Age=%d" % SESSION_TTL]
+        if self.headers.get("X-Forwarded-Proto", "") == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _clear_cookie(self):
+        parts = ["%s=" % SESSION_COOKIE, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"]
+        if self.headers.get("X-Forwarded-Proto", "") == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _session_token(self):
+        raw = self.headers.get("Cookie", "")
+        if not raw:
+            return None
+        cookie = SimpleCookie()
+        try:
+            cookie.load(raw)
+        except Exception:
+            return None
+        morsel = cookie.get(SESSION_COOKIE)
+        return morsel.value if morsel else None
+
+    def _authed(self):
+        return _session_valid(self._session_token())
+
+    def _redirect(self, location):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _handle_login(self):
+        ip = self._client_ip()
+        if not _login_allowed(ip):
+            self._json(429, {"ok": False,
+                             "error": "Слишком много попыток. Подождите 10 минут."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except Exception:
+            length = 0
+        if length <= 0 or length > 4096:
+            self._json(400, {"ok": False, "error": "Некорректный запрос."})
+            return
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            code = _normalize_code(data.get("code", ""))
+        except Exception:
+            self._json(400, {"ok": False, "error": "Некорректный запрос."})
+            return
+        if not ACCESS_HASHES:
+            self._json(503, {"ok": False, "error": "Доступ не настроен."})
+            return
+        raw = code[2:] if code.startswith("DT") else code
+        digest = hashlib.sha256(raw.encode("ascii")).hexdigest() if raw else ""
+        if digest and digest in ACCESS_HASHES:
+            _login_clear(ip)
+            self._json(200, {"ok": True}, extra_headers=[("Set-Cookie", self._cookie(_issue_session()))])
+            return
+        _login_fail(ip)
+        time.sleep(0.15)
+        self._json(401, {"ok": False, "error": "Неверный код доступа."})
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/login":
+            if self._authed():
+                self._redirect("/")
+                return
+            try:
+                with open(LOGIN, "rb") as f:
+                    body = f.read()
+            except Exception:
+                self._send(500, "login.html not found", "text/plain; charset=utf-8")
+                return
+            self._send(200, body, "text/html; charset=utf-8",
+                       extra_headers=[("Cache-Control", "no-store")])
+            return
         if path in ("/", "/index.html"):
+            if not self._authed():
+                self._redirect("/login")
+                return
             try:
                 with open(INDEX, "rb") as f:
                     body = f.read()
             except Exception:
                 self._send(500, "index.html not found", "text/plain; charset=utf-8")
                 return
-            self._send(200, body, "text/html; charset=utf-8")
+            self._send(200, body, "text/html; charset=utf-8",
+                       extra_headers=[("Cache-Control", "no-store")])
             return
         if path == "/api/health":
+            if not self._authed():
+                self._json(401, {"ok": False, "error": "Требуется вход."})
+                return
             self._json(200, {"ok": True, "service": "dantatool-web"})
             return
         asset = STATIC.get(path)
@@ -534,13 +704,20 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, body, content_type)
 
     def do_POST(self):
-        forwarded_header = self.headers.get("X-Forwarded-For", "")
-        client = (forwarded_header.split(",")[0].strip() if forwarded_header
-                  else self.client_address[0])
+        path = urlparse(self.path).path
+        if path == "/api/login":
+            self._handle_login()
+            return
+        if path == "/api/logout":
+            self._json(200, {"ok": True}, extra_headers=[("Set-Cookie", self._clear_cookie())])
+            return
+        if not self._authed():
+            self._json(401, {"ok": False, "error": "Требуется вход."})
+            return
+        client = self._client_ip()
         if not rate_ok(client):
             self._json(429, {"ok": False, "error": "Слишком много запросов, подождите минуту."})
             return
-        path = urlparse(self.path).path
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except Exception:
@@ -555,9 +732,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._json(400, {"ok": False, "error": "Ожидается JSON-объект."})
             return
-        forwarded = self.headers.get("X-Forwarded-For", "")
-        data["_client_ip"] = (forwarded.split(",")[0].strip() if forwarded
-                              else self.client_address[0])
+        data["_client_ip"] = self._client_ip()
         try:
             result = handle_api(path, data)
         except KeyError:

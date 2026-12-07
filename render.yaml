@@ -10,3 +10,5 @@
         value: 3.12.6
       - key: HOST
         value: 0.0.0.0
+      - key: SESSION_SECRET
+        generateValue: true
