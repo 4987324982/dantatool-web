@@ -231,6 +231,22 @@ def _ports_text(host, ports):
     return "\n".join(out)
 
 
+def _tcp_ping(host, timeout=4.0):
+    """Фолбэк, когда в контейнере нет системного ping: TCP-connect 443/80/53."""
+    for port in (443, 80, 53):
+        try:
+            started = time.time()
+            sock = socket.create_connection((host, port), timeout=timeout)
+            sock.close()
+            ms = (time.time() - started) * 1000
+            return ("ICMP недоступен на сервере, выполнена TCP-проверка.\n"
+                    "Узел отвечает: порт %d открыт, %.0f мс." % (port, ms))
+        except Exception:
+            continue
+    return ("ICMP недоступен на сервере, TCP-порты 443/80/53 не ответили.\n"
+            "Это не значит, что узел выключен: он может блокировать TCP.")
+
+
 def _phone_batch_text(rows, total, invalid):
     out = ["Обработано: %d · невалидных: %d" % (total, invalid), ""]
     for row in rows:
@@ -371,7 +387,10 @@ def handle_api(path, data):
         host = str(data.get("host", ""))[:253].strip()
         if not host:
             raise ValueError("Укажите хост")
-        return core.ping_host(host)
+        text = core.ping_host(host)
+        if text.startswith("Ошибка ping"):
+            return _tcp_ping(host)
+        return text
     if path == "/api/traceroute":
         host = str(data.get("host", ""))[:253].strip()
         if not host:

@@ -448,6 +448,7 @@ function networkHTML(){
     <div class="row"><input type="text" id="traceHost" placeholder="8.8.8.8" value="8.8.8.8">
       <button class="primary" id="traceGo">Трассировать</button></div>
     ${outBlock("traceout","dantatool-trace.txt")}
+    <p class="note">На бесплатном Render системный ICMP/traceroute может отсутствовать. Тогда ping автоматически переходит на TCP-проверку портов 443/80/53, а traceroute честно сообщает, что утилиты нет. Полный ICMP — в .exe на вашем ПК.</p>
   </div>
   <div class="card"><h2>ПОИСК ХОСТОВ В ПОДСЕТИ</h2>
     <p class="note">В веб-версии недоступен: публичный сервер не должен сканировать частные сети, а браузер не умеет отправлять TCP-запросы к произвольным адресам. Калькулятор подсети выше работает. Поиск хостов — только в .exe.</p>
