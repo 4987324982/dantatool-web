@@ -31,6 +31,10 @@ STATIC = {
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+    "/vendor/pdf-lib.min.js": ("vendor/pdf-lib.min.js", "application/javascript; charset=utf-8"),
+    "/vendor/fontkit.umd.min.js": ("vendor/fontkit.umd.min.js", "application/javascript; charset=utf-8"),
+    "/js/export.js": ("js/export.js", "application/javascript; charset=utf-8"),
+    "/fonts/PTM55FT.ttf": ("fonts/PTM55FT.ttf", "font/ttf"),
 }
 MAX_BODY = 100000
 RATE_LIMIT = 40

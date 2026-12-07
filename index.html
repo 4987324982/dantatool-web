@@ -177,6 +177,7 @@ th{color:var(--muted);font-weight:600}
 </div>
 <div id="toast"></div>
 <div id="qpanel" class="qpanel" role="listbox" aria-label="Результаты поиска" hidden></div>
+<script src="/js/export.js"></script>
 <script>
 "use strict";
 const TABS = {
@@ -250,7 +251,7 @@ async function run(btn,path,body,outId,action,summary){
 }
 
 function outBlock(id,name,placeholder){
-  return `<div class="outbar"><button data-copy="${id}">Копировать</button><button data-save="${id}" data-name="${esc(name)}">Скачать .txt</button><button data-savehtml="${id}" data-name="${esc(name)}">Скачать .html</button></div><pre id="${id}">${esc(placeholder||"Результат появится здесь.")}</pre>`;
+  return `<div class="outbar"><button data-copy="${id}">Копировать</button><button data-save="${id}" data-name="${esc(name)}">Скачать .txt</button><button data-savedocx="${id}" data-name="${esc(name)}">Скачать .docx</button><button data-savepdf="${id}" data-name="${esc(name)}">Скачать .pdf</button><button data-savehtml="${id}" data-name="${esc(name)}">Скачать .html</button></div><pre id="${id}">${esc(placeholder||"Результат появится здесь.")}</pre>`;
 }
 function csvText(rows){
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
@@ -260,6 +261,30 @@ function download(name,text,mime){
   const blob=new Blob([text],{type:mime||"text/plain;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function downloadBlob(name,blob){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2500);
+}
+function baseName(name){return String(name||"dantatool").replace(/\.(txt|html?|pdf|docx)$/i,"");}
+async function exportReport(btn,kind,name,text){
+  const label=btn.textContent;
+  btn.disabled=true;btn.textContent=kind==="pdf"?"PDF…":"DOCX…";
+  try{
+    if(!window.DantaExport)throw new Error("модуль экспорта не загрузился");
+    const title=($("#title")?.textContent||"DANTATOOL").trim();
+    const blob=kind==="pdf"
+      ?await window.DantaExport.pdf(text,title)
+      :await window.DantaExport.docx(text,title);
+    downloadBlob(baseName(name)+"."+kind,blob);
+    toast(kind==="pdf"?"PDF сохранён":"DOCX сохранён");
+    log(kind==="pdf"?"Экспорт PDF":"Экспорт DOCX",baseName(name));
+  }catch(e){
+    console.error(e);
+    toast((kind==="pdf"?"PDF: ":"DOCX: ")+e.message,false);
+  }finally{
+    btn.disabled=false;btn.textContent=label;
+  }
 }
 function copyText(text){navigator.clipboard.writeText(text).then(()=>toast("Скопировано"),()=>toast("Не удалось скопировать",false));}
 function cleanHost(v){
@@ -632,6 +657,7 @@ function aboutHTML(){
     <p class="note">Веб-версия десктопной сборки. Совпадает: телефон, контакты, IP и пакет, домен/DNS/WHOIS/HTTP/TLS, аудит, владелец, калькулятор подсети, порты, ping, traceroute, файлы и хэши, сверка, пакет, сравнение, EXIF, пароли, текст, история, настройки.</p>
     <p class="note">Физически невозможно на публичном сайте: ваши локальные интерфейсы и MAC, <b>ipconfig /all</b> вашего ПК, слушающие порты вашего ПК, поиск хостов в вашей домашней подсети. Сервер не видит ваш компьютер изнутри. Эти функции остаются в .exe.</p>
     <p class="note">Сетевые проверки выполняются с сервера, поэтому ping/traceroute и порты отражают его точку зрения, а не вашу. IP по номеру телефона не определяется. Аудит чужих сайтов — только с разрешения владельца.</p>
+    <p class="note">Любой результат можно скачать как TXT, DOCX, PDF или HTML. Отчёт собирается в браузере и не отправляется на сервер.</p>
     <p class="note">Python backend · без телеметрии · файлы и пароли обрабатываются в браузере.</p>
   </div>`;
 }
@@ -1538,6 +1564,18 @@ view.addEventListener("click",e=>{
   if(c){const el=document.getElementById(c.dataset.copy);if(el)copyText(el.textContent);return;}
   const s=e.target.closest("[data-save]");
   if(s){const el=document.getElementById(s.dataset.save);if(el)download(s.dataset.name||"dantatool.txt",el.textContent);return;}
+  const p=e.target.closest("[data-savepdf]");
+  if(p){
+    const el=document.getElementById(p.dataset.savepdf);
+    if(el)exportReport(p,"pdf",p.dataset.name||"dantatool.txt",el.textContent);
+    return;
+  }
+  const d=e.target.closest("[data-savedocx]");
+  if(d){
+    const el=document.getElementById(d.dataset.savedocx);
+    if(el)exportReport(d,"docx",d.dataset.name||"dantatool.txt",el.textContent);
+    return;
+  }
   const h=e.target.closest("[data-savehtml]");
   if(h){
     const el=document.getElementById(h.dataset.savehtml);
