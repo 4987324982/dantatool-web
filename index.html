@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DANTATOOL Web — сетевая аналитика</title>
+<meta name="color-scheme" content="dark">
+<title>DANTATOOL Web 3.0 — сетевая аналитика</title>
 <style>
 :root{
   --bg:#050509; --panel:#0b0913; --card:#100d1c; --card2:#151226;
@@ -12,372 +13,1193 @@
   --mono:Consolas,"Cascadia Mono",monospace; --sans:"Segoe UI",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%}
+html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--white);font:14px/1.5 var(--sans)}
 .app{display:flex;min-height:100vh}
-.side{width:220px;background:var(--panel);border-right:1px solid var(--border);
-  padding:18px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
-.brand{display:flex;align-items:center;gap:8px;padding:0 8px 4px}
+.side{width:230px;background:var(--panel);border-right:1px solid var(--border);
+  padding:16px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 2px;cursor:pointer}
 .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red)}
 .brand b{font-size:17px;letter-spacing:.5px}
 .brand span{color:var(--red)}
-.sub{color:var(--muted);font-size:7px;letter-spacing:1.4px;padding:0 10px 14px}
-.nav{display:flex;flex-direction:column;gap:2px}
-.nav button{all:unset;display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:6px;
-  color:var(--muted);cursor:pointer;font-size:13px}
+.sub{color:var(--muted);font-size:7px;letter-spacing:1.4px;padding:0 10px 10px}
+.quick{display:flex;gap:4px;padding:0 6px 10px}
+.quick input{flex:1;min-width:0;font-size:11px;padding:7px 8px}
+.quick button{padding:7px 9px}
+.nav{display:flex;flex-direction:column;gap:1px}
+.nav button{all:unset;display:flex;gap:9px;align-items:center;padding:7px 10px;border-radius:6px;
+  color:var(--muted);cursor:pointer;font-size:12.5px}
 .nav button:hover{background:var(--card2);color:var(--white)}
 .nav button.active{background:var(--card);color:var(--white);font-weight:600}
-.nav .ic{width:18px;text-align:center;color:var(--cyan)}
-.side .foot{margin-top:auto;color:#5c5474;font-size:10px;padding:10px}
-main{flex:1;min-width:0;padding:22px 28px 40px}
-header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.nav .ic{width:18px;text-align:center;color:var(--cyan);font-size:13px}
+.side .foot{margin-top:auto;color:#5c5474;font-size:9px;padding:10px 10px 2px;line-height:1.6}
+main{flex:1;min-width:0;padding:18px 26px 50px;max-width:1500px}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px}
 header h1{font-size:22px;margin:0}
 header p{color:var(--muted);margin:0;font-size:12px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px}
-.card h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 10px;font-weight:600}
+.progress{position:sticky;top:0;z-index:20;height:3px;background:transparent;margin:-18px -26px 12px;
+  opacity:0;transition:opacity .2s}
+.progress.on{opacity:1}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--purple),var(--cyan));transition:width .25s}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:15px;margin-bottom:12px}
+.card h2{font-size:11px;letter-spacing:1.1px;color:var(--muted);margin:0 0 9px;font-weight:600}
+.card h3{font-size:13px;margin:0 0 6px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input[type=text],input[type=password],select,textarea{
+input[type=text],input[type=password],input[type=number],select,textarea{
   background:var(--card2);border:1px solid var(--border);color:var(--white);
-  border-radius:6px;padding:9px 10px;font:13px var(--mono);outline:none;min-width:0}
-input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{border-color:var(--cyan)}
-input[type=text]{flex:1;min-width:220px}
-textarea{width:100%;min-height:110px;resize:vertical}
-button{all:unset;background:var(--card2);color:var(--cyan);border-radius:6px;padding:8px 14px;
-  cursor:pointer;font:600 12px var(--sans);text-align:center}
+  border-radius:6px;padding:8px 10px;font:13px var(--mono);outline:none;min-width:0}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,textarea:focus,select:focus{border-color:var(--cyan)}
+input[type=text]{flex:1;min-width:200px}
+input[type=number]{width:70px;flex:none}
+textarea{width:100%;min-height:100px;resize:vertical}
+button{all:unset;background:var(--card2);color:var(--cyan);border-radius:6px;padding:8px 13px;
+  cursor:pointer;font:600 12px var(--sans);text-align:center;user-select:none}
 button:hover{background:#1d1733;color:var(--white)}
 button.primary{background:var(--red);color:#fff}
 button.primary:hover{background:#ff3d6b}
-button:disabled{opacity:.5;cursor:wait}
-pre{background:#08060f;border:1px solid var(--border);border-radius:8px;padding:14px;
+button.ghost{background:transparent;border:1px solid var(--border)}
+button.small{padding:6px 9px;font-size:11px}
+button:disabled{opacity:.45;cursor:wait}
+pre{background:#08060f;border:1px solid var(--border);border-radius:8px;padding:13px;
   white-space:pre-wrap;word-break:break-word;font:12px/1.55 var(--mono);color:#d9d2ef;
-  min-height:60px;max-height:60vh;overflow:auto;margin:12px 0 0}
-.note{color:var(--muted);font-size:11px;line-height:1.5}
+  min-height:54px;max-height:62vh;overflow:auto;margin:8px 0 0}
+.note{color:var(--muted);font-size:11.5px;line-height:1.6}
 .warn{color:var(--yellow)}
+.bad{color:var(--red)}
+.ok{color:var(--green)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.side{width:100%;height:auto;position:static;
-  flex-direction:row;flex-wrap:wrap;align-items:center}.side .sub,.side .foot{display:none}
-  .nav{flex-direction:row;flex-wrap:wrap}.nav button{padding:6px 9px}.app{flex-direction:column}}
-.bar{height:8px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:10px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+@media(max-width:820px){
+  .side{width:100%;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--border)}
+  .side .sub,.side .foot{display:none}.quick{flex:1;min-width:220px;padding:0 6px}
+  .nav{flex-direction:row;flex-wrap:wrap;width:100%}.nav button{padding:6px 8px}.app{flex-direction:column}
+  main{padding:14px}
+}
+.bar{height:9px;background:var(--card2);border-radius:4px;overflow:hidden;margin-top:9px}
 .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s,background .2s}
-label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px;cursor:pointer}
+label.chk input{accent-color:var(--red)}
 table{width:100%;border-collapse:collapse;font:12px var(--mono)}
-td,th{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left}
+td,th{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 th{color:var(--muted);font-weight:600}
+.hero{background:linear-gradient(120deg,#160f2b 0%,#0d0a17 60%);border:1px solid var(--border);
+  border-radius:12px;padding:20px;margin-bottom:12px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;
+  background:radial-gradient(circle,rgba(161,0,255,.28),transparent 70%)}
+.hero h2{font-size:24px;margin:0 0 4px;letter-spacing:.5px}
+.hero h2 span{color:var(--red)}
+.hero p{color:var(--muted);margin:0 0 14px;font-size:12.5px;max-width:720px}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+@media(max-width:900px){.statgrid{grid-template-columns:1fr 1fr}}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:11px 12px;min-width:0}
+.stat b{display:block;font:7px/1.4 var(--sans);letter-spacing:1.2px;color:var(--muted);font-weight:700}
+.stat span{display:block;font:600 14px var(--mono);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outbar{display:flex;gap:6px;justify-content:flex-end;margin-top:9px;flex-wrap:wrap}
+.outbar button{padding:5px 9px;font-size:10.5px}
+.notice{border-left:3px solid var(--yellow);background:#171224;padding:10px 12px;border-radius:0 8px 8px 0;
+  color:var(--muted);font-size:11.5px;line-height:1.6;margin-bottom:10px}
+.notice.red{border-color:var(--red)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:3px 10px;font-size:12px}
+.kv b{color:var(--muted);font-weight:500}
+.filelabel{display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:6px;
+  padding:7px 11px;cursor:pointer;font:600 12px var(--sans);color:var(--cyan)}
+.filelabel input{display:none}
+#toast{position:fixed;right:18px;bottom:18px;max-width:340px;background:#171224;border:1px solid var(--border);
+  border-left:3px solid var(--green);border-radius:8px;padding:10px 13px;font-size:12px;color:var(--white);
+  opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:99}
+#toast.on{opacity:1;transform:none}
+#toast.bad{border-left-color:var(--red)}
+.tag{display:inline-block;font:10px var(--mono);border:1px solid var(--border);border-radius:4px;
+  padding:1px 5px;color:var(--muted);margin-left:6px}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="dot"></div><b>DANTA<span>TOOL</span></b></div>
-    <div class="sub">NETWORK INTELLIGENCE · WEB</div>
+    <div class="brand" id="brand"><div class="dot"></div><b>DANTA<span>TOOL</span></b></div>
+    <div class="sub">NETWORK INTELLIGENCE · WEB 3.0</div>
+    <div class="quick"><input id="quick" placeholder="Телефон, e-mail, IP, домен…"><button id="quickGo" title="Быстрый переход">→</button></div>
     <nav class="nav" id="nav">
-      <button data-tab="ip" class="active"><span class="ic">◎</span>IP-адрес</button>
+      <button data-tab="dashboard"><span class="ic">▦</span>Дашборд</button>
       <button data-tab="phone"><span class="ic">☎</span>Телефон</button>
       <button data-tab="contacts"><span class="ic">✉</span>Контакты</button>
+      <button data-tab="ip"><span class="ic">◎</span>IP-адрес</button>
       <button data-tab="domain"><span class="ic">⌘</span>Домен / DNS</button>
-      <button data-tab="owner"><span class="ic">⌖</span>Владелец</button>
       <button data-tab="security"><span class="ic">⛨</span>Безопасность</button>
-      <button data-tab="text"><span class="ic">⌁</span>Текст</button>
+      <button data-tab="owner"><span class="ic">⌖</span>Владелец</button>
+      <button data-tab="network"><span class="ic">⇄</span>Сеть и порты</button>
+      <button data-tab="files"><span class="ic">▤</span>Файлы и хэши</button>
       <button data-tab="password"><span class="ic">✱</span>Пароли</button>
-      <button data-tab="hash"><span class="ic">▤</span>Хэши</button>
+      <button data-tab="text"><span class="ic">⌁</span>Текст / кодеки</button>
+      <button data-tab="history"><span class="ic">≡</span>История</button>
+      <button data-tab="settings"><span class="ic">⚙</span>Настройки</button>
       <button data-tab="about"><span class="ic">ⓘ</span>О сайте</button>
     </nav>
-    <div class="foot">v1.0 · Python backend<br>только для своих систем</div>
+    <div class="foot">v3.0 WEB · Python backend<br>только для своих систем</div>
   </aside>
   <main>
+    <div class="progress" id="progress"><i></i></div>
     <header><h1 id="title"></h1><p id="subtitle"></p></header>
     <div id="view"></div>
   </main>
 </div>
+<div id="toast"></div>
 <script>
+"use strict";
 const TABS = {
-  ip: ["IP-адрес", "гео, ISP, PTR, WHOIS и риск VPN"],
-  phone: ["Телефон", "страна, оператор, формат и валидность"],
-  contacts: ["Контакты", "телефон или e-mail: синтаксис и MX"],
-  domain: ["Домен и DNS", "DNS-записи, WHOIS, HTTP, TLS, поддомены"],
-  owner: ["Владелец и сервер", "IP, хостинг, регистратор и публичный владелец"],
-  security: ["Безопасность", "пассивный аудит URL без эксплойтов"],
-  text: ["Текст и кодеки", "HEX, Base64, URL, JSON, JWT, время"],
-  password: ["Пароли", "энтропия, генератор и проверка утечек"],
-  hash: ["Хэши файлов", "SHA-1/256/512 в браузере, файл не отправляется"],
-  about: ["О сайте", "что работает, а что осталось в десктопе"]
+  dashboard:["Дашборд","обзор, быстрый старт и состояние сервиса"],
+  phone:["Телефон","страна, оператор, тип, формат и пакетная проверка"],
+  contacts:["Контакты","международные телефоны и e-mail: синтаксис, MX, провайдер"],
+  ip:["IP-адрес","гео, ISP/ASN, PTR, WHOIS, риск VPN и пакет адресов"],
+  domain:["Домен и DNS","DNS, WHOIS, HTTP, TLS, аудит, поддомены, технологии"],
+  security:["Безопасность","пассивный аудит URL без эксплойтов"],
+  owner:["Владелец и сервер","IP, хостинг, регистратор и публичный владелец"],
+  network:["Сеть и порты","CIDR, TCP-порты, ping, traceroute и сервер проверок"],
+  files:["Файлы и хэши","MD5/SHA1/SHA256/SHA512, сверка, пакет, сравнение, EXIF"],
+  password:["Пароли","энтропия, генератор, пассфраза и проверка утечек"],
+  text:["Текст и кодеки","HEX, Base64, URL, JSON, JWT, время, UUID, HTML"],
+  history:["История","последние 500 действий в этом браузере"],
+  settings:["Настройки","таймауты, онлайн-гео и проверка MX"],
+  about:["О сайте","что совпадает с .exe, а что физически невозможно"]
 };
-
 const $ = (s, root=document) => root.querySelector(s);
+const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const view = $("#view");
-let current = "ip";
+let current = "dashboard";
+let pending = null;
+let reqCount = 0;
+let phoneRows = [], contactRows = [], ipRows = [], batchHashRows = [];
 
-function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function nowStamp(){return new Date().toLocaleString("ru-RU");}
+function toast(msg, ok=true){const t=$("#toast");t.textContent=msg;t.className="on"+(ok?"":" bad");clearTimeout(t._h);t._h=setTimeout(()=>t.className="",3200);}
+function setText(id,text){const e=document.getElementById(id);if(e)e.textContent=text==null?"":String(text);}
+function inputVal(id){const e=document.getElementById(id);return e?e.value.trim():"";}
+function startProgress(){reqCount++;const p=$("#progress");p.classList.add("on");p.querySelector("i").style.width=Math.min(88,20+reqCount*12)+"%";}
+function stopProgress(){reqCount=Math.max(0,reqCount-1);if(reqCount)return;const p=$("#progress");p.querySelector("i").style.width="100%";setTimeout(()=>{p.classList.remove("on");p.querySelector("i").style.width="0";},260);}
 
-async function api(path, body){
-  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+function storeGet(k,d){try{const v=localStorage.getItem("dantatool_"+k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function storeSet(k,v){try{localStorage.setItem("dantatool_"+k,JSON.stringify(v));}catch(e){}}
+let settings = Object.assign({timeout:10,online:true,mx:true}, storeGet("settings",{}));
+let history = storeGet("history",[]);
+
+function log(action,summary,ok=true){
+  history.unshift({time:nowStamp(),action,summary:summary||"",ok:ok!==false});
+  if(history.length>500)history.length=500;
+  storeSet("history",history);
+}
+
+async function api(path,body={}){
+  const payload=Object.assign({},body,{timeout:settings.timeout});
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   let j;
-  try { j = await r.json(); } catch(e){ throw new Error("Сервер вернул не JSON"); }
-  if (!r.ok || !j.ok) throw new Error(j.error || ("HTTP " + r.status));
-  return j.text;
+  try{j=await r.json();}catch(e){throw new Error("Сервер вернул не JSON");}
+  if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));
+  return j;
 }
 
-function out(html){ return `<pre id="out">${esc(html || "Результат появится здесь.")}</pre>`; }
-
-function setOut(text){ const el = $("#out"); if (el) el.textContent = text; }
-
-async function run(btn, path, body){
-  const old = btn.textContent;
-  btn.disabled = true; btn.textContent = "Запрос…"; setOut("Запрос…");
-  try { setOut(await api(path, body)); }
-  catch(e){ setOut("Ошибка: " + e.message); }
-  finally { btn.disabled = false; btn.textContent = old; }
+async function run(btn,path,body,outId,action,summary){
+  const label=btn?btn.textContent:"";
+  if(btn){btn.disabled=true;btn.textContent="Запрос…";}
+  setText(outId,"Запрос…");startProgress();
+  try{
+    const j=await api(path,body);
+    setText(outId,j.text||"");
+    if(action)log(action,summary||"");
+    toast("Готово");
+    return j;
+  }catch(e){
+    setText(outId,"Ошибка: "+e.message);toast(e.message,false);
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=label;}
+    stopProgress();
+  }
 }
 
+function outBlock(id,name,placeholder){
+  return `<div class="outbar"><button data-copy="${id}">Копировать</button><button data-save="${id}" data-name="${esc(name)}">Скачать .txt</button></div><pre id="${id}">${esc(placeholder||"Результат появится здесь.")}</pre>`;
+}
+function csvText(rows){
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  return "\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n");
+}
+function download(name,text,mime){
+  const blob=new Blob([text],{type:mime||"text/plain;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function copyText(text){navigator.clipboard.writeText(text).then(()=>toast("Скопировано"),()=>toast("Не удалось скопировать",false));}
+function cleanHost(v){
+  v=(v||"").trim();
+  if(v.includes("://"))v=v.split("://")[1];
+  return v.split("/")[0].split("?")[0].split("#")[0];
+}
+function hex(buf){return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");}
+function utf8(s){return new TextEncoder().encode(s);}
+function fromUtf8(b){return new TextDecoder("utf-8",{fatal:false}).decode(b);}
+
+/* ------------------------------ tabs ------------------------------ */
 function render(){
-  const [title, sub] = TABS[current];
-  $("#title").textContent = title; $("#subtitle").textContent = sub;
-  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === current));
-  if (current === "ip") view.innerHTML = `
-    <div class="card"><h2>ДОСЬЕ НА IP</h2>
-      <div class="row"><input type="text" id="q" placeholder="8.8.8.8" value="8.8.8.8">
-      <label class="chk"><input type="checkbox" id="online" checked> онлайн-гео</label>
-      <button class="primary" id="go">Анализировать</button></div>
-      ${out()}</div>
-    <div class="card"><p class="note">Онлайн-гео — ipwho.is. PTR и WHOIS — публичные DNS/реестры.
-      Внутренние адреса на сервере не запрашиваются.</p></div>`;
-  if (current === "phone") view.innerHTML = `
-    <div class="card"><h2>РАЗБОР НОМЕРА</h2>
-      <div class="row"><input type="text" id="q" placeholder="+7 916 123-45-67">
-      <button class="primary" id="go">Разобрать</button></div>${out()}</div>
-    <div class="card"><p class="note">IP по номеру не определяется: номер и IP не связаны.
-      Максимум — страна, оператор, тип и корректность формата.</p></div>`;
-  if (current === "contacts") view.innerHTML = `
-    <div class="card"><h2>ПРОВЕРКА КОНТАКТА</h2>
-      <div class="row"><input type="text" id="q" placeholder="user@example.com или +7 916 123-45-67">
-      <button class="primary" id="go">Проверить</button></div>${out()}</div>
-    <div class="card"><p class="note">E-mail проверяется по синтаксису и MX; телефон — по коду страны
-      и длине. Письма не отправляются.</p></div>`;
-  if (current === "domain") view.innerHTML = `
-    <div class="card"><h2>ДОМЕН</h2>
-      <div class="row"><input type="text" id="q" placeholder="example.com" value="example.com">
-        <select id="rtype"><option>A</option><option>AAAA</option><option>MX</option>
-        <option>NS</option><option selected>TXT</option><option>SOA</option><option>CAA</option>
-        <option>SRV</option><option>DNSKEY</option><option>DS</option><option>TLSA</option></select>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="primary" data-act="dns">DNS-ЗАПИСИ</button>
-        <button data-act="whois">WHOIS</button><button data-act="http">HTTP</button>
-        <button data-act="tls">TLS</button><button data-act="subs">СУБДОМЕНЫ</button>
-        <button data-act="mail">SPF/DMARC</button><button data-act="prop">РЕЗОЛВЕРЫ</button>
-        <button data-act="tech">ТЕХНОЛОГИИ</button>
-      </div>${out()}</div>`;
-  if (current === "owner") view.innerHTML = `
-    <div class="card"><h2>ВЛАДЕЛЕЦ И СЕРВЕР</h2>
-      <div class="row"><input type="text" id="q" placeholder="https://example.com" value="https://example.com">
-      <button class="primary" id="go">Найти</button></div>${out()}</div>
-    <div class="card"><p class="note">Публичные данные: DNS-адреса, ASN/хостинг, TLS, RDAP/WHOIS.
-      Если регистрант скрыт — сайт не пытается его деанонимизировать. IP может быть CDN-узлом.</p></div>`;
-  if (current === "security") view.innerHTML = `
-    <div class="card"><h2>ПАССИВНЫЙ АУДИТ URL</h2>
-      <div class="row"><input type="text" id="q" placeholder="https://example.com" value="https://example.com">
-      <button class="primary" id="go">Проверить</button></div>${out()}</div>
-    <div class="card"><p class="note warn">Только пассивная проверка конфигурации: HTTPS, заголовки,
-      cookies, CORS, методы, TLS, DNSSEC. SQLi, XSS и эксплуатация CVE не выполняются.
-      Запускайте только для своих сайтов или с разрешения владельца.</p></div>`;
-  if (current === "text") view.innerHTML = `
-    <div class="card"><h2>ВВОД</h2><textarea id="tx" placeholder="Текст, HEX, Base64, JSON, JWT, Unix-время…"></textarea>
-      <div class="row" style="margin-top:8px">
-        <button data-op="hex_e">TEXT → HEX</button><button data-op="hex_d">HEX → TEXT</button>
-        <button data-op="b64_e">→ BASE64</button><button data-op="b64_d">BASE64 →</button>
-        <button data-op="url_e">URL ENCODE</button><button data-op="url_d">URL DECODE</button>
-        <button data-op="json">JSON</button><button data-op="jwt">JWT</button>
-        <button data-op="ts">UNIX ↔ ДАТА</button><button data-op="uuid">UUID</button>
-        <button data-op="html_e">→ HTML</button><button data-op="html_d">HTML →</button>
-      </div>${out()}</div>`;
-  if (current === "password") view.innerHTML = `
-    <div class="card"><h2>ПРОВЕРКА ПАРОЛЯ</h2>
-      <div class="row"><input type="password" id="pw" placeholder="пароль">
-        <button class="primary" id="check">Оценить</button>
-        <button id="hibp">Проверить утечки</button></div>
-      <div class="bar"><i id="bar"></i></div>${out()}</div>
-    <div class="card"><h2>ГЕНЕРАТОР</h2>
-      <div class="row"><label class="chk">Длина <input type="text" id="len" value="20" style="width:56px;flex:none"></label>
-        <label class="chk"><input type="checkbox" class="cls" value="lower" checked> a-z</label>
-        <label class="chk"><input type="checkbox" class="cls" value="upper" checked> A-Z</label>
-        <label class="chk"><input type="checkbox" class="cls" value="digits" checked> 0-9</label>
-        <label class="chk"><input type="checkbox" class="cls" value="symbols" checked> символы</label>
-        <button class="primary" id="gen">Сгенерировать</button>
-        <button id="phrase">Пассфраза</button></div>${out()}</div>`;
-  if (current === "hash") view.innerHTML = `
-    <div class="card"><h2>ХЭШ ФАЙЛА</h2>
-      <div class="row"><input type="file" id="file"><button class="primary" id="go">Считать SHA-256</button></div>
-      ${out()}</div>
-    <div class="card"><p class="note">Файл читается локально в браузере и никуда не отправляется.
-      Для больших файлов браузеру нужно больше памяти.</p></div>`;
-  if (current === "about") view.innerHTML = `
-    <div class="card"><h2>DANTATOOL WEB</h2>
-      <p class="note">Веб-версия десктопного DantaTool 3.0. Работает на Python-бэкенде:
-      телефон, контакты, IP, DNS, WHOIS, HTTP/TLS, владелец, аудит безопасности, поддомены.
-      Текстовые инструменты, пароли и хэши считаются в браузере.</p>
-      <p class="note">В веб-версии намеренно нет: локальных интерфейсов, ipconfig, слушающих портов,
-      поиска хостов в подсети, EXIF с диска и сканирования портов — это десктопные функции,
-      а публичный сервер не должен сканировать чужие сети.</p>
-      <p class="note">Перед публикацией задайте HTTPS и лимиты на прокси/хосте. Не запускайте
-      аудит чужих сайтов без разрешения.</p></div>`;
+  const [title,sub]=TABS[current];
+  $("#title").textContent=title;$("#subtitle").textContent=sub;
+  $$("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===current));
+  if(current==="dashboard")view.innerHTML=dashboardHTML();
+  if(current==="phone")view.innerHTML=phoneHTML();
+  if(current==="contacts")view.innerHTML=contactsHTML();
+  if(current==="ip")view.innerHTML=ipHTML();
+  if(current==="domain")view.innerHTML=domainHTML();
+  if(current==="security")view.innerHTML=securityHTML();
+  if(current==="owner")view.innerHTML=ownerHTML();
+  if(current==="network")view.innerHTML=networkHTML();
+  if(current==="files")view.innerHTML=filesHTML();
+  if(current==="password")view.innerHTML=passwordHTML();
+  if(current==="text")view.innerHTML=textHTML();
+  if(current==="history")view.innerHTML=historyHTML();
+  if(current==="settings")view.innerHTML=settingsHTML();
+  if(current==="about")view.innerHTML=aboutHTML();
   bind();
+  if(pending){
+    const p=pending;pending=null;
+    const q=document.getElementById("q");
+    if(q){q.value=p.value;}
+    if(p.auto){const go=document.getElementById("go");if(go)setTimeout(()=>go.click(),60);}
+  }
 }
 
+function dashboardHTML(){
+  return `
+  <div class="hero">
+    <h2>DANTATOOL <span>3.0</span> WEB</h2>
+    <p>Учебная панель сетевой аналитики: телефон, IP, DNS, WHOIS, TLS, аудит, порты, файлы и хэши. Интерфейс повторяет десктопную сборку, кроме функций, которым нужен именно ваш компьютер.</p>
+    <div class="row">
+      <button class="primary" data-go="ip">Проверить IP</button>
+      <button data-go="domain">Домен</button>
+      <button data-go="phone">Телефон</button>
+      <button data-go="files">Файлы</button>
+    </div>
+  </div>
+  <div class="statgrid">
+    <div class="stat"><b>ВАШ IP (ВИДИТ СЕРВЕР)</b><span id="dashIp">…</span></div>
+    <div class="stat"><b>ЧАСОВОЙ ПОЯС</b><span>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone||"—")}</span></div>
+    <div class="stat"><b>БРАУЗЕР</b><span title="${esc(navigator.userAgent)}">${esc(navigator.userAgent.split(") ")[0].slice(0,30))}</span></div>
+    <div class="stat"><b>ЗАПИСЕЙ В ИСТОРИИ</b><span>${history.length}</span></div>
+  </div>
+  <div class="card"><h2>БЫСТРЫЙ СТАРТ</h2>
+    <div class="kv">
+      <b>Телефон</b><span>оператор по коду, формат, пакетная проверка списка</span>
+      <b>Контакты</b><span>телефоны и e-mail: синтаксис, MX, одноразовые домены, опечатки</span>
+      <b>IP-адрес</b><span>тип, гео онлайн/офлайн, ISP/ASN, PTR, WHOIS, риск VPN</span>
+      <b>Домен</b><span>A/AAAA/MX/NS/TXT/SOA/CAA, WHOIS, HTTP, TLS, аудит, поддомены</span>
+      <b>Безопасность</b><span>HTTPS, HSTS, CSP, cookies, CORS, методы, TLS — без эксплойтов</span>
+      <b>Владелец</b><span>DNS-адреса, хостинг/ASN, регистратор и публичный владелец</span>
+      <b>Сеть</b><span>CIDR, TCP-порты, ping и traceroute (с сервера, не с вашего ПК)</span>
+      <b>Файлы</b><span>MD5/SHA1/SHA256/SHA512, сверка, пакет, сравнение, EXIF</span>
+      <b>Пароли</b><span>энтропия, словарь частых, генератор, пассфраза, HIBP</span>
+    </div>
+  </div>
+  <div class="card"><h2>ЧЕСТНО О ГРАНИЦАХ</h2>
+    <p class="note">Сайт выполняет сетевые проверки со своего сервера. Ваши <b>ipconfig</b>, MAC-адреса, слушающие порты и хосты в домашней подсети видны только в .exe на вашем ПК. IP по номеру телефона не определяется — это технически невозможно без данных оператора. Аудит чужого сайта запускайте только с разрешения владельца.</p>
+  </div>`;
+}
+
+function phoneHTML(){
+  return `
+  <div class="card"><h2>РАЗБОР НОМЕРА</h2>
+    <div class="row"><input type="text" id="q" placeholder="+7 900 123-45-67" value="+7 916 123-45-67">
+      <button class="primary" id="go">Разобрать</button></div>
+    ${outBlock("out","dantatool-phone.txt","Результат появится здесь.")}
+  </div>
+  <div class="card"><h2>ПАКЕТНАЯ ПРОВЕРКА</h2>
+    <p class="note">Один номер в строке, до 500 строк. Проверка локальная для каждого номера, без звонков.</p>
+    <textarea id="lines" placeholder="+7 900 123-45-67&#10;8 (916) 123-45-67&#10;+7 800 555-35-35"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="batchGo">Проверить список</button>
+      <button id="example">Пример</button>
+      <button id="csvPhone" disabled>Экспорт CSV</button>
+    </div>
+    ${outBlock("bout","dantatool-phones.txt","Пакетный результат появится здесь.")}
+  </div>
+  <div class="card"><h2>ПРО IP ПО НОМЕРУ</h2>
+    <p class="note">Номер и IP — разные системы. У оператора тысячи абонентов за одним NAT, адрес меняется при каждой сессии, номер переносится между операторами (MNP). «IP по номеру» — либо выдумка, либо старая утечка. По номеру реально узнать страну, оператора, тип и корректность формата; по IP — провайдера и регион в разделе «IP-адрес».</p>
+  </div>`;
+}
+
+function contactsHTML(){
+  return `
+  <div class="card"><h2>ПРОВЕРКА КОНТАКТА</h2>
+    <p class="note">Тип определяется автоматически: телефон или e-mail. Письма не отправляются, номер не звонится.</p>
+    <div class="row"><input type="text" id="q" placeholder="+7 916 123-45-67 или user@example.com">
+      <button class="primary" id="go">Проверить</button></div>
+    ${outBlock("out","dantatool-contact.txt")}
+  </div>
+  <div class="card"><h2>ПАКЕТНАЯ ПРОВЕРКА</h2>
+    <p class="note">До 200 контактов, по одному в строке. Для e-mail проверяются MX и кэшируются по домену.</p>
+    <textarea id="lines" placeholder="+7 916 123-45-67&#10;user@gmail.com&#10;test@mailinator.com"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="batchGo">Проверить список</button>
+      <button id="example">Пример</button>
+      <button id="csvContacts" disabled>Экспорт CSV</button>
+    </div>
+    ${outBlock("bout","dantatool-contacts.txt")}
+  </div>
+  <div class="card"><h2>ЧТО ПРОВЕРЯЕТСЯ</h2>
+    <p class="note">Телефон: код страны, длина, E.164, формат, тип, оператор РФ. E-mail: синтаксис, IDN, MX/A через DNS, одноразовые домены, ролевые ящики, вероятные опечатки. IP по номеру не определяется — см. раздел «Телефон».</p>
+  </div>`;
+}
+
+function ipHTML(){
+  return `
+  <div class="card"><h2>ДОСЬЕ НА IP</h2>
+    <div class="row"><input type="text" id="q" placeholder="8.8.8.8" value="8.8.8.8">
+      <label class="chk"><input type="checkbox" id="online" ${settings.online?"checked":""}> онлайн-гео</label>
+      <button class="primary" id="go">Анализировать</button>
+      <button id="myip">Мой IP</button></div>
+    ${outBlock("out","dantatool-ip.txt")}
+  </div>
+  <div class="card"><h2>ПАКЕТ IP</h2>
+    <p class="note">До 100 адресов: тип, версия, PTR и офлайн-гео. PTR-запросы могут занять несколько секунд.</p>
+    <textarea id="lines" placeholder="8.8.8.8&#10;192.168.1.1&#10;2001:4860:4860::8888"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="batchGo">Проверить список</button>
+      <button id="example">Пример</button>
+      <button id="csvIp" disabled>Экспорт CSV</button>
+    </div>
+    ${outBlock("bout","dantatool-ip-batch.txt")}
+  </div>
+  <div class="card"><h2>ИСТОЧНИКИ</h2>
+    <p class="note">Онлайн-гео — ipwho.is. PTR — DNS. WHOIS — публичные реестры. Внутренние адреса на сервере не запрашиваются. «Мой IP» — адрес, который видит сервер при подключении браузера.</p>
+  </div>`;
+}
+
+function domainHTML(){
+  const types=["A","AAAA","CNAME","MX","NS","TXT","SOA","CAA","SRV","PTR","DNSKEY","DS","TLSA","NAPTR"];
+  return `
+  <div class="card"><h2>ДОМЕН</h2>
+    <div class="row"><input type="text" id="q" placeholder="example.com" value="example.com">
+      <select id="rtype">${types.map(t=>`<option${t==="TXT"?" selected":""}>${t}</option>`).join("")}</select>
+      <button class="small" id="dnsType">ЗАПРОС</button></div>
+    <div class="row" style="margin-top:9px">
+      <button class="primary" data-act="dns">DNS-ЗАПИСИ</button>
+      <button data-act="whois">WHOIS</button><button data-act="http">HTTP</button>
+      <button data-act="tls">TLS</button><button data-act="audit">АУДИТ САЙТА</button>
+      <button data-act="files">ФАЙЛЫ САЙТА</button><button data-act="subs">СУБДОМЕНЫ</button>
+      <button data-act="mail">SPF / DMARC</button><button data-act="prop">РЕЗОЛВЕРЫ</button>
+      <button data-act="tech">ТЕХНОЛОГИИ</button><button class="primary" id="all">ВСЁ</button>
+    </div>
+    ${outBlock("out","dantatool-domain.txt")}
+  </div>
+  <div class="card"><h2>ЧТО ВХОДИТ В «ВСЁ»</h2>
+    <p class="note">DNS, WHOIS, HTTP-заголовки, TLS и аудит сайта выполняются параллельно. Поддомены идут через публичные CT-логи crt.sh; у больших доменов это может занять до 30 секунд.</p>
+  </div>`;
+}
+
+function securityHTML(){
+  return `
+  <div class="card"><h2>ПАССИВНЫЙ АУДИТ URL</h2>
+    <div class="row"><input type="text" id="q" placeholder="https://example.com" value="https://example.com">
+      <button class="primary" id="go">Проверить</button></div>
+    ${outBlock("out","dantatool-security.txt")}
+  </div>
+  <div class="card"><h2>ГРАНИЦЫ МЕТОДА</h2>
+    <p class="note warn">Проверяется публичная конфигурация: HTTPS и HSTS, CSP, clickjacking, MIME-sniffing, Referrer-Policy, Permissions-Policy, флаги cookies, CORS, методы, смешанный контент, security.txt, TLS и DNSSEC. Не выполняется: SQLi, XSS, подбор паролей, перебор путей, эксплуатация CVE. Это аудит, а не пентест. Только свои сайты или с разрешения владельца.</p>
+  </div>`;
+}
+
+function ownerHTML(){
+  return `
+  <div class="card"><h2>ВЛАДЕЛЕЦ И СЕРВЕР</h2>
+    <div class="row"><input type="text" id="q" placeholder="https://example.com" value="https://example.com">
+      <button class="primary" id="go">Найти</button></div>
+    ${outBlock("out","dantatool-owner.txt")}
+  </div>
+  <div class="card"><h2>ЧТО ПОКАЗЫВАЕТСЯ</h2>
+    <p class="note">Сервер: A/AAAA, гео и провайдер, ASN, PTR, CDN/прокси, HTTP-сервер, TLS. Владелец: регистратор, регистрант, страна, даты, abuse-контакт, NS из RDAP/WHOIS. Если регистрант скрыт политикой приватности — так и показывается, без попыток деанонимизации. IP может быть CDN-узлом, а не origin.</p>
+  </div>`;
+}
+
+function networkHTML(){
+  return `
+  <div class="notice red"><b>Важно:</b> в веб-версии команды выполняются на сервере DantaTool Web, а не на вашем компьютере. Поэтому «локальный узел», ipconfig и слушающие порты здесь — это данные сервера, а ping/traceroute идут с его IP. Ваши собственные интерфейсы, MAC и порты видны только в .exe.</div>
+  <div class="card"><h2>СЕРВЕР ПРОВЕРОК</h2>
+    <div class="row"><button id="localInfo">Информация о сервере</button>
+      <button id="localConfig">Конфигурация сети</button>
+      <button id="localPorts">Слушающие порты</button></div>
+    ${outBlock("lout","dantatool-server.txt")}
+  </div>
+  <div class="card"><h2>КАЛЬКУЛЯТОР ПОДСЕТИ</h2>
+    <div class="row"><input type="text" id="cidr" placeholder="192.168.1.0/24" value="192.168.1.0/24">
+      <button class="primary" id="cidrGo">Рассчитать</button></div>
+    ${outBlock("cout","dantatool-subnet.txt")}
+  </div>
+  <div class="card"><h2>TCP-ПОРТЫ</h2>
+    <p class="note">Проверка доступности портов с сервера. Запускайте только для своих узлов или с разрешения владельца.</p>
+    <div class="row"><input type="text" id="phost" placeholder="example.com" value="example.com">
+      <input type="text" id="ports" placeholder="common" value="common" style="max-width:160px"></div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="own"> подтверждаю: это мой узел или есть разрешение</label>
+    <div class="row" style="margin-top:8px"><button class="primary" id="portsGo" disabled>Сканировать</button></div>
+    ${outBlock("pout","dantatool-ports.txt")}
+  </div>
+  <div class="card"><h2>PING</h2>
+    <div class="row"><input type="text" id="pingHost" placeholder="8.8.8.8" value="8.8.8.8">
+      <button class="primary" id="pingGo">Проверить</button></div>
+    ${outBlock("pingout","dantatool-ping.txt")}
+  </div>
+  <div class="card"><h2>ТРАССИРОВКА</h2>
+    <div class="row"><input type="text" id="traceHost" placeholder="8.8.8.8" value="8.8.8.8">
+      <button class="primary" id="traceGo">Трассировать</button></div>
+    ${outBlock("traceout","dantatool-trace.txt")}
+  </div>
+  <div class="card"><h2>ПОИСК ХОСТОВ В ПОДСЕТИ</h2>
+    <p class="note">В веб-версии недоступен: публичный сервер не должен сканировать частные сети, а браузер не умеет отправлять TCP-запросы к произвольным адресам. Калькулятор подсети выше работает. Поиск хостов — только в .exe.</p>
+  </div>`;
+}
+
+function filesHTML(){
+  return `
+  <div class="grid">
+    <div class="card"><h2>ХЭШИ ФАЙЛА</h2>
+      <p class="note">Файл читается локально в браузере и не отправляется на сервер. MD5 считается встроенной реализацией, SHA — Web Crypto.</p>
+      <label class="filelabel">Выбрать файл<input type="file" id="file"></label>
+      <div class="row" style="margin-top:8px"><button class="primary" id="hashGo">Считать хэши</button></div>
+      ${outBlock("hout","dantatool-hashes.txt")}
+    </div>
+    <div class="card"><h2>СВЕРКА КОНТРОЛЬНОЙ СУММЫ</h2>
+      <p class="note">Вставьте ожидаемый SHA-256 для выбранного файла.</p>
+      <input type="text" id="expected" placeholder="ожидаемый SHA-256" style="width:100%">
+      <div class="row" style="margin-top:8px"><button class="primary" id="verifyGo">Сверить</button></div>
+      ${outBlock("vout","dantatool-verify.txt")}
+    </div>
+  </div>
+  <div class="card"><h2>ХЭШ ТЕКСТА (UTF-8)</h2>
+    <textarea id="thText" placeholder="Текст для хэширования"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button data-thash="md5">MD5</button><button data-thash="sha1">SHA-1</button>
+      <button data-thash="sha256">SHA-256</button><button data-thash="sha512">SHA-512</button>
+    </div>
+    ${outBlock("thout","dantatool-text-hash.txt")}
+  </div>
+  <div class="card"><h2>ПАКЕТ ФАЙЛОВ</h2>
+    <p class="note">До 200 файлов. Для каждого считаются MD5, SHA-1, SHA-256 и SHA-512; результат можно выгрузить в CSV.</p>
+    <label class="filelabel">Выбрать файлы<input type="file" id="bfiles" multiple></label>
+    <div class="row" style="margin-top:8px"><button class="primary" id="batchGo">Считать хэши</button>
+      <button id="batchCsv" disabled>Экспорт CSV</button></div>
+    ${outBlock("bhout","dantatool-hashes-batch.txt")}
+  </div>
+  <div class="card"><h2>СРАВНИТЬ ДВА ФАЙЛА</h2>
+    <div class="row"><label class="filelabel">Файл A<input type="file" id="cmpA"></label>
+      <label class="filelabel">Файл B<input type="file" id="cmpB"></label>
+      <button class="primary" id="cmpGo">Сравнить</button></div>
+    ${outBlock("cmpout","dantatool-compare.txt")}
+  </div>
+  <div class="card"><h2>МЕТАДАННЫЕ ФОТО (EXIF)</h2>
+    <p class="note">Камера, дата, автор и GPS-координаты. Поддерживается JPEG с EXIF; файл не загружается на сервер.</p>
+    <div class="row"><label class="filelabel">Выбрать изображение<input type="file" id="exifFile" accept="image/jpeg,image/*"></label>
+      <button class="primary" id="exifGo">Показать EXIF</button></div>
+    ${outBlock("exout","dantatool-exif.txt")}
+  </div>`;
+}
+
+function passwordHTML(){
+  return `
+  <div class="card"><h2>ПРОВЕРКА ПАРОЛЯ</h2>
+    <p class="note">Оценка считается локально. HIBP отправляет только первые 5 символов SHA-1 (k-анонимность).</p>
+    <div class="row"><input type="password" id="pw" placeholder="пароль">
+      <label class="chk"><input type="checkbox" id="showPw"> показать</label>
+      <button class="primary" id="check">Оценить</button>
+      <button id="hibp">Проверить утечки</button></div>
+    <div class="bar"><i id="bar"></i></div>
+    ${outBlock("out","dantatool-password.txt")}
+  </div>
+  <div class="card"><h2>ГЕНЕРАТОР</h2>
+    <div class="row"><label class="chk">Длина <input type="number" id="len" value="20" min="8" max="64" style="width:64px"></label>
+      <label class="chk"><input type="checkbox" class="cls" value="lower" checked> a-z</label>
+      <label class="chk"><input type="checkbox" class="cls" value="upper" checked> A-Z</label>
+      <label class="chk"><input type="checkbox" class="cls" value="digits" checked> 0-9</label>
+      <label class="chk"><input type="checkbox" class="cls" value="symbols" checked> символы</label>
+      <button class="primary" id="gen">Сгенерировать</button>
+      <button id="phrase">Пассфраза</button>
+      <button id="copyGen">Копировать</button></div>
+    ${outBlock("gout","dantatool-generated.txt","Сгенерированный пароль появится здесь.")}
+  </div>`;
+}
+
+function textHTML(){
+  return `
+  <div class="card"><h2>ВВОД</h2>
+    <textarea id="tx" placeholder="Текст, HEX, Base64, URL, JSON, JWT, Unix-время…"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button data-op="hex_e">TEXT → HEX</button><button data-op="hex_d">HEX → TEXT</button>
+      <button data-op="b64_e">→ BASE64</button><button data-op="b64_d">BASE64 →</button>
+      <button data-op="url_e">URL ENCODE</button><button data-op="url_d">URL DECODE</button>
+      <button data-op="json">JSON</button><button data-op="jwt">JWT</button>
+      <button data-op="sha">SHA-256</button><button data-op="ts">UNIX ↔ ДАТА</button>
+      <button data-op="uuid">UUID v4</button><button data-op="url">URL → ПОЛЯ</button>
+      <button data-op="html_e">ТЕКСТ → HTML</button><button data-op="html_d">HTML → ТЕКСТ</button>
+    </div>
+    ${outBlock("out","dantatool-text.txt")}
+  </div>
+  <div class="card"><h2>ПОДСКАЗКА</h2>
+    <p class="note">JWT только декодируется, подпись не проверяется. HTML → текст выполняется через DOM и не исполняет скрипты. SHA-256 считается по UTF-8.</p>
+  </div>`;
+}
+
+function historyHTML(){
+  return `
+  <div class="card"><h2>ЖУРНАЛ</h2>
+    <p class="note">Последние 500 действий. Хранится в localStorage этого браузера, на сервер не отправляется.</p>
+    <div class="row"><input type="text" id="hfilter" placeholder="фильтр по действию или деталям">
+      <button class="small" id="hreset">Сброс</button></div>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="hexport">Экспорт .TXT</button>
+      <button id="hexportJson">Экспорт .JSON</button>
+      <button id="hclear">Очистить</button>
+    </div>
+    ${outBlock("hout","dantatool-history.txt")}
+  </div>`;
+}
+
+function settingsHTML(){
+  return `
+  <div class="card"><h2>ПАРАМЕТРЫ ЗАПРОСОВ</h2>
+    <p class="note">Применяются к новым проверкам. Хранятся в localStorage браузера.</p>
+    <div class="row"><label class="chk">Таймаут сети, сек: <input type="number" id="timeout" min="3" max="60" value="${settings.timeout}" style="width:70px"></label></div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="setOnline" ${settings.online?"checked":""}> онлайн-гео по умолчанию в разделе IP</label>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="setMx" ${settings.mx?"checked":""}> проверять MX при валидации e-mail</label>
+    <div class="row" style="margin-top:10px"><button class="primary" id="saveSettings">Сохранить</button>
+      <button id="resetSettings">Сбросить</button></div>
+  </div>
+  <div class="card"><h2>ГОРЯЧИЕ КЛАВИШИ</h2>
+    <div class="kv">
+      <b>Alt + 1 … 9</b><span>переключение разделов</span>
+      <b>Enter в поле</b><span>запуск основной проверки раздела</span>
+      <b>Кнопки у отчёта</b><span>копировать или скачать .txt</span>
+    </div>
+  </div>
+  <div class="card"><h2>ПРИВАТНОСТЬ</h2>
+    <p class="note">История и настройки живут только в вашем браузере. Пароли и содержимое файлов не отправляются на сервер. Сетевые проверки идут с IP сервера, поэтому сайты видят сервер, а не вас.</p>
+  </div>`;
+}
+
+function aboutHTML(){
+  return `
+  <div class="card"><h2>DANTATOOL 3.0 WEB</h2>
+    <p class="note">Веб-версия десктопной сборки. Совпадает: телефон, контакты, IP и пакет, домен/DNS/WHOIS/HTTP/TLS, аудит, владелец, калькулятор подсети, порты, ping, traceroute, файлы и хэши, сверка, пакет, сравнение, EXIF, пароли, текст, история, настройки.</p>
+    <p class="note">Физически невозможно на публичном сайте: ваши локальные интерфейсы и MAC, <b>ipconfig /all</b> вашего ПК, слушающие порты вашего ПК, поиск хостов в вашей домашней подсети. Сервер не видит ваш компьютер изнутри. Эти функции остаются в .exe.</p>
+    <p class="note">Сетевые проверки выполняются с сервера, поэтому ping/traceroute и порты отражают его точку зрения, а не вашу. IP по номеру телефона не определяется. Аудит чужих сайтов — только с разрешения владельца.</p>
+    <p class="note">Python backend · без телеметрии · файлы и пароли обрабатываются в браузере.</p>
+  </div>`;
+}
+
+/* ------------------------------ bind ------------------------------ */
 function bind(){
-  const go = $("#go");
-  if (current === "ip" && go) go.onclick = () => run(go, "/api/ip", {q: $("#q").value, online: $("#online").checked});
-  if (current === "phone" && go) go.onclick = () => run(go, "/api/phone", {q: $("#q").value});
-  if (current === "contacts" && go) go.onclick = () => {
-    const q = $("#q").value.trim();
-    run(go, q.includes("@") ? "/api/email" : "/api/phone", {q});
+  $$("[data-go]").forEach(b=>b.onclick=()=>navigate(b.dataset.go));
+  if(current==="dashboard"){
+    api("/api/myip",{}).then(j=>{setText("dashIp",j.text);}).catch(()=>setText("dashIp","нет сети"));
+  }
+  if(current==="phone")bindPhone();
+  if(current==="contacts")bindContacts();
+  if(current==="ip")bindIp();
+  if(current==="domain")bindDomain();
+  if(current==="security"||current==="owner"){
+    const go=$("#go");if(go)go.onclick=()=>run(go,current==="security"?"/api/security":"/api/owner",
+      current==="security"?{url:inputVal("q")}:{url:inputVal("q")},"out",
+      current==="security"?"Безопасность":"Владелец",inputVal("q"));
+  }
+  if(current==="network")bindNetwork();
+  if(current==="files")bindFiles();
+  if(current==="password")bindPassword();
+  if(current==="text")bindText();
+  if(current==="history")bindHistory();
+  if(current==="settings")bindSettings();
+}
+
+function bindPhone(){
+  const go=$("#go");if(go)go.onclick=()=>run(go,"/api/phone",{q:inputVal("q")},"out","Телефон",inputVal("q"));
+  $("#example").onclick=()=>{$("#lines").value="+7 900 123-45-67\n8 (916) 123-45-67\n+7 800 555-35-35\n+7 495 123-45-67";};
+  $("#batchGo").onclick=async e=>{
+    const lines=$("#lines").value;if(!lines.trim())return toast("Список пуст",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Проверяю…";setText("bout","Проверяю…");startProgress();
+    try{const j=await api("/api/phone-batch",{lines});phoneRows=j.rows||[];setText("bout",j.text);
+      $("#csvPhone").disabled=!phoneRows.length;log("Телефон (пакет)","обработано "+phoneRows.length);toast("Готово");}
+    catch(err){setText("bout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Проверить список";stopProgress();}
   };
-  if (current === "owner" && go) go.onclick = () => run(go, "/api/owner", {url: $("#q").value});
-  if (current === "security" && go) go.onclick = () => run(go, "/api/security", {url: $("#q").value});
-  if (current === "domain"){
-    document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
-      const q = $("#q").value.trim(), type = $("#rtype").value;
-      const map = {
-        dns: ["/api/dns", {domain:q, type, mode:"one"}],
-        whois: ["/api/whois", {domain:q}],
-        http: ["/api/http", {url:q}],
-        tls: ["/api/tls", {host:q.replace(/^https?:\/\//,"").split("/")[0]}],
-        subs: ["/api/subdomains", {domain:q}],
-        mail: ["/api/mail", {domain:q}],
-        prop: ["/api/prop", {domain:q}],
-        tech: ["/api/tech", {url:q}]
-      };
-      const [path, body] = map[b.dataset.act];
-      run(b, path, body);
-    });
-  }
-  if (current === "text"){
-    document.querySelectorAll("[data-op]").forEach(b => b.onclick = () => {
-      try { setOut(textOp(b.dataset.op, $("#tx").value)); }
-      catch(e){ setOut("Ошибка: " + e.message); }
-    });
-  }
-  if (current === "password"){
-    const pw = $("#pw"), bar = $("#bar");
-    const update = () => {
-      const r = strength(pw.value);
-      bar.style.width = (r.score * 10) + "%";
-      bar.style.background = r.color;
-    };
-    pw.oninput = update; update();
-    $("#check").onclick = () => setOut(strength(pw.value).text);
-    $("#gen").onclick = () => {
-      const len = Math.max(8, Math.min(64, parseInt($("#len").value || "20", 10) || 20));
-      const sets = [...document.querySelectorAll(".cls:checked")].map(x => x.value);
-      setOut(generate(len, sets));
-      update();
-    };
-    $("#phrase").onclick = () => setOut(passphrase());
-    $("#hibp").onclick = async () => {
-      if (!pw.value) return setOut("Введите пароль.");
-      setOut("Проверяю HIBP…");
-      try { setOut(await hibp(pw.value)); } catch(e){ setOut("HIBP: " + e.message); }
-    };
-  }
-  if (current === "hash" && go) go.onclick = async () => {
-    const f = $("#file").files[0];
-    if (!f) return setOut("Выберите файл.");
-    go.disabled = true; go.textContent = "Считаю…"; setOut("Считаю SHA-256…");
-    try {
-      const buf = await f.arrayBuffer();
-      const hash = await crypto.subtle.digest("SHA-256", buf);
-      setOut(`Файл: ${f.name}\nРазмер: ${f.size} байт\nSHA-256: ${hex(hash)}`);
-    } catch(e){ setOut("Ошибка: " + e.message); }
-    finally { go.disabled = false; go.textContent = "Считать SHA-256"; }
+  $("#csvPhone").onclick=()=>download("dantatool-phones.csv",csvText([["Ввод","Формат","Валиден","Страна","Оператор/тип","Замечания"],...phoneRows]),"text/csv;charset=utf-8");
+}
+
+function bindContacts(){
+  const go=$("#go");if(go)go.onclick=()=>{
+    const q=inputVal("q");if(!q)return toast("Введите телефон или e-mail",false);
+    const email=q.includes("@");
+    run(go,email?"/api/email":"/api/phone",email?{q,mx:settings.mx}:{q},"out",email?"Контакт (e-mail)":"Контакт (телефон)",q);
+  };
+  $("#example").onclick=()=>{$("#lines").value="+7 916 123-45-67\nuser@gmail.com\nuser@gmial.com\ntest@mailinator.com\n+375 29 123-45-67\ninfo@company.ru";};
+  $("#batchGo").onclick=async e=>{
+    const lines=$("#lines").value;if(!lines.trim())return toast("Список пуст",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Проверяю…";setText("bout","Проверяю…");startProgress();
+    try{const j=await api("/api/contact-batch",{lines,mx:settings.mx});contactRows=j.rows||[];setText("bout",j.text);
+      $("#csvContacts").disabled=!contactRows.length;log("Контакты (пакет)","проверено "+contactRows.length);toast("Готово");}
+    catch(err){setText("bout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Проверить список";stopProgress();}
+  };
+  $("#csvContacts").onclick=()=>download("dantatool-contacts.csv",csvText([["Ввод","Тип","Вердикт","Нормализовано","Детали","Комментарий"],...contactRows]),"text/csv;charset=utf-8");
+}
+
+function bindIp(){
+  const go=$("#go");if(go)go.onclick=()=>run(go,"/api/ip",{q:inputVal("q"),online:$("#online").checked},"out","IP",inputVal("q"));
+  $("#myip").onclick=async e=>{
+    const btn=e.target;btn.disabled=true;btn.textContent="Ищу…";startProgress();
+    try{const j=await api("/api/myip",{});$("#q").value=j.text;stopProgress();go.click();}
+    catch(err){toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Мой IP";stopProgress();}
+  };
+  $("#example").onclick=()=>{$("#lines").value="8.8.8.8\n192.168.1.1\n2001:4860:4860::8888\n999.1.1.1";};
+  $("#batchGo").onclick=async e=>{
+    const lines=$("#lines").value;if(!lines.trim())return toast("Список пуст",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Проверяю…";setText("bout","Проверяю…");startProgress();
+    try{const j=await api("/api/ip-batch",{lines});ipRows=j.rows||[];setText("bout",j.text);
+      $("#csvIp").disabled=!ipRows.length;log("IP (пакет)","проверено "+ipRows.length);toast("Готово");}
+    catch(err){setText("bout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Проверить список";stopProgress();}
+  };
+  $("#csvIp").onclick=()=>download("dantatool-ip.csv",csvText([["IP","Тип","Версия","PTR","Гео (офлайн)"],...ipRows]),"text/csv;charset=utf-8");
+}
+
+function bindDomain(){
+  const q=()=>cleanHost(inputVal("q"));
+  const single={dns:["/api/dns",x=>({domain:x,mode:"all"})],whois:["/api/whois",x=>({domain:x})],
+    http:["/api/http",x=>({url:"https://"+x})],tls:["/api/tls",x=>({host:x})],
+    audit:["/api/site-audit",x=>({host:x})],files:["/api/site-files",x=>({host:x})],
+    subs:["/api/subdomains",x=>({domain:x})],mail:["/api/mail",x=>({domain:x})],
+    prop:["/api/prop",x=>({domain:x})],tech:["/api/tech",x=>({url:"https://"+x})]};
+  $$("[data-act]").forEach(b=>b.onclick=()=>{
+    const host=q();if(!host)return toast("Введите домен",false);
+    const [path,body]=single[b.dataset.act];
+    run(b,path,body(host),"out","Домен",host);
+  });
+  $("#dnsType").onclick=()=>{
+    const host=q();if(!host)return toast("Введите домен",false);
+    run($("#dnsType"),"/api/dns",{domain:host,type:$("#rtype").value,mode:"one"},"out","DNS",$("#rtype").value+" "+host);
+  };
+  $("#all").onclick=async e=>{
+    const host=q();if(!host)return toast("Введите домен",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Собираю…";setText("out","Запрос "+host+"…");startProgress();
+    const tasks=[["DNS",("/api/dns"),{domain:host,mode:"all"}],["WHOIS","/api/whois",{domain:host}],
+      ["HTTP","/api/http",{url:"https://"+host}],["TLS","/api/tls",{host}],["АУДИТ САЙТА","/api/site-audit",{host}]];
+    const parts=await Promise.all(tasks.map(async([name,path,body])=>{
+      try{const j=await api(path,body);return "=== "+name+" ===\n"+j.text;}catch(err){return "=== "+name+" ===\nОшибка: "+err.message;}
+    }));
+    setText("out",parts.join("\n\n"));log("Домен","ВСЁ: "+host);toast("Готово");
+    btn.disabled=false;btn.textContent="ВСЁ";stopProgress();
   };
 }
 
-function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,"0")).join(""); }
-function utf8(s){ return new TextEncoder().encode(s); }
-function fromUtf8(b){ return new TextDecoder().decode(b); }
-function b64e(s){ let bin = ""; utf8(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin); }
-function b64d(s){ const bin = atob(s.trim()); return fromUtf8(Uint8Array.from(bin, c => c.charCodeAt(0))); }
+function bindNetwork(){
+  $("#localInfo").onclick=e=>run(e.target,"/api/local",{},"lout","Сервер","информация");
+  $("#localConfig").onclick=e=>run(e.target,"/api/local-config",{},"lout","Сервер","конфигурация сети");
+  $("#localPorts").onclick=e=>run(e.target,"/api/local-ports",{},"lout","Сервер","слушающие порты");
+  $("#cidrGo").onclick=e=>run(e.target,"/api/cidr",{cidr:inputVal("cidr")},"cout","Подсеть",inputVal("cidr"));
+  const own=$("#own"),pg=$("#portsGo");
+  own.onchange=()=>{pg.disabled=!own.checked;};
+  pg.onclick=e=>{
+    if(!own.checked)return toast("Подтвердите разрешение",false);
+    run(e.target,"/api/ports",{host:inputVal("phost"),ports:inputVal("ports")},"pout","Порты",inputVal("phost"));
+  };
+  $("#pingGo").onclick=e=>run(e.target,"/api/ping",{host:inputVal("pingHost")},"pingout","Ping",inputVal("pingHost"));
+  $("#traceGo").onclick=e=>run(e.target,"/api/traceroute",{host:inputVal("traceHost")},"traceout","Traceroute",inputVal("traceHost"));
+}
 
-function textOp(op, src){
-  if (op === "hex_e") return [...utf8(src)].map(b => b.toString(16).padStart(2,"0")).join("");
-  if (op === "hex_d"){ const h = src.replace(/[^0-9a-f]/gi,""); if (h.length % 2) throw new Error("нечётная длина HEX"); return fromUtf8(Uint8Array.from(h.match(/../g)||[], x => parseInt(x,16))); }
-  if (op === "b64_e") return b64e(src);
-  if (op === "b64_d") return b64d(src);
-  if (op === "url_e") return encodeURIComponent(src);
-  if (op === "url_d") return decodeURIComponent(src);
-  if (op === "json") return JSON.stringify(JSON.parse(src), null, 2);
-  if (op === "jwt"){
-    const p = src.trim().split(".");
-    if (p.length < 2) throw new Error("не похоже на JWT");
-    const dec = s => JSON.parse(fromUtf8(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")), c => c.charCodeAt(0))));
-    return JSON.stringify({header:dec(p[0]), payload:dec(p[1]), signature_present:p.length>2&&!!p[2]}, null, 2) + "\n\nПодпись не проверяется.";
+/* ------------------------------ files ------------------------------ */
+async function sha(algo,buf){return hex(await crypto.subtle.digest(algo,buf));}
+
+function sha224(bytes){
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H=[0xc1059ed8,0x367cd507,0x3070dd17,0xf70e5939,0xffc00b31,0x68581511,0x64f98fa7,0xbefa4fa4];
+  const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+  const n=bytes.length,bitLen=n*8,total=((n+8)>>6<<6)+64;
+  const buf=new Uint8Array(total);buf.set(bytes);buf[n]=0x80;
+  const dv=new DataView(buf.buffer);
+  dv.setUint32(total-8,Math.floor(bitLen/4294967296));dv.setUint32(total-4,bitLen>>>0);
+  const W=new Uint32Array(64);
+  for(let off=0;off<total;off+=64){
+    for(let i=0;i<16;i++)W[i]=dv.getUint32(off+i*4);
+    for(let i=16;i<64;i++){
+      const s0=rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3);
+      const s1=rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
+      W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+    }
+    let [a,b,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){
+      const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);
+      const ch=(e&f)^(~e&g);
+      const t1=(h+S1+ch+K[i]+W[i])>>>0;
+      const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);
+      const maj=(a&b)^(a&c)^(b&c);
+      const t2=(S0+maj)>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+h)>>>0;
   }
-  if (op === "ts"){
-    const n = Number(src.replace(",","."));
-    let dt;
-    if (!Number.isNaN(n) && src.trim() !== "") dt = new Date(Math.abs(n) > 1e12 ? n : n*1000);
-    else dt = new Date(src);
-    if (isNaN(dt)) throw new Error("введите Unix-время или дату ISO");
+  const out=new Uint8Array(28);const ov=new DataView(out.buffer);
+  for(let i=0;i<7;i++)ov.setUint32(i*4,H[i]);
+  return hex(out);
+}
+
+function md5(bytes){
+  const K=[0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
+    0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,0x6b901122,0xfd987193,0xa679438e,0x49b40821,
+    0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
+    0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
+    0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
+    0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
+    0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
+    0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391];
+  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+    4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const n=bytes.length, bitLen=n*8;
+  const total=((n+8)>>6<<6)+64;
+  const buf=new Uint8Array(total);buf.set(bytes);buf[n]=0x80;
+  const dv=new DataView(buf.buffer);
+  dv.setUint32(total-8,bitLen>>>0,true);dv.setUint32(total-4,Math.floor(bitLen/4294967296),true);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const M=new Uint32Array(16);
+  for(let off=0;off<total;off+=64){
+    for(let j=0;j<16;j++)M[j]=dv.getUint32(off+j*4,true);
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let j=0;j<64;j++){
+      let F,g;
+      if(j<16){F=(B&C)|(~B&D);g=j;}
+      else if(j<32){F=(D&B)|(~D&C);g=(5*j+1)%16;}
+      else if(j<48){F=B^C^D;g=(3*j+5)%16;}
+      else{F=C^(B|~D);g=(7*j)%16;}
+      F=(F+A+K[j]+M[g])>>>0;
+      A=D;D=C;C=B;
+      const s=S[j];
+      B=(B+((F<<s)|(F>>>(32-s))))>>>0;
+    }
+    a0=(a0+A)>>>0;b0=(b0+B)>>>0;c0=(c0+C)>>>0;d0=(d0+D)>>>0;
+  }
+  const out=new Uint8Array(16),ov=new DataView(out.buffer);
+  ov.setUint32(0,a0,true);ov.setUint32(4,b0,true);ov.setUint32(8,c0,true);ov.setUint32(12,d0,true);
+  return hex(out);
+}
+
+function entropy(bytes){
+  const n=Math.min(bytes.length,65536);if(!n)return 0;
+  const f=new Uint32Array(256);
+  for(let i=0;i<n;i++)f[bytes[i]]++;
+  let e=0;
+  for(let i=0;i<256;i++){if(f[i]){const p=f[i]/n;e-=p*Math.log2(p);}}
+  return e;
+}
+
+function fileInfo(bytes,name){
+  const h=hex(bytes.subarray(0,16));
+  let t=null;
+  if(h.startsWith("ffd8ff"))t=["JPEG","image/jpeg"];
+  else if(h.startsWith("89504e47"))t=["PNG","image/png"];
+  else if(h.startsWith("47494638"))t=["GIF","image/gif"];
+  else if(h.startsWith("25504446"))t=["PDF","application/pdf"];
+  else if(h.startsWith("504b0304"))t=["ZIP / Office (docx/xlsx/pptx)","application/zip"];
+  else if(h.startsWith("1f8b"))t=["GZIP","application/gzip"];
+  else if(h.startsWith("425a68"))t=["BZIP2","application/x-bzip2"];
+  else if(h.startsWith("fd377a58"))t=["XZ","application/x-xz"];
+  else if(h.startsWith("377abcaf"))t=["7-Zip","application/x-7z-compressed"];
+  else if(h.startsWith("52617221"))t=["RAR","application/vnd.rar"];
+  else if(h.startsWith("7f454c46"))t=["ELF","application/x-elf"];
+  else if(h.startsWith("4d5a"))t=["Windows EXE/DLL","application/vnd.microsoft.portable-executable"];
+  else if(h.startsWith("d0cf11e0"))t=["MS Office (old)","application/msword"];
+  else if(h.startsWith("494433"))t=["MP3","audio/mpeg"];
+  else if(h.startsWith("664c6143"))t=["FLAC","audio/flac"];
+  else if(h.startsWith("1a45dfa3"))t=["Matroska/WebM","video/x-matroska"];
+  else if(h.startsWith("00000018")||h.startsWith("00000020"))t=["MP4","video/mp4"];
+  if(!t){
+    const sample=bytes.subarray(0,4096);let text=true;
+    for(const b of sample){if(b===0||(b<7&&b!==9&&b!==10&&b!==13)){text=false;break;}}
+    if(text&&/\.(txt|md|csv|json|xml|html?|css|js|py|log|ini|ya?ml|sh|bat|ps1)$/i.test(name))t=["Текст","text/plain"];
+    else t=["Неизвестно","application/octet-stream"];
+  }
+  return {name:t[0],mime:t[1],entropy:entropy(bytes)};
+}
+
+async function hashFile(file){
+  const buf=await file.arrayBuffer();
+  const bytes=new Uint8Array(buf);
+  const [sha1h,sha256h,sha384h,sha512h]=await Promise.all([
+    sha("SHA-1",buf),sha("SHA-256",buf),sha("SHA-384",buf),sha("SHA-512",buf)]);
+  return {size:file.size,md5:md5(bytes),sha1:sha1h,sha224:sha224(bytes),
+    sha256:sha256h,sha384:sha384h,sha512:sha512h,info:fileInfo(bytes,file.name)};
+}
+
+function bindFiles(){
+  $("#hashGo").onclick=async e=>{
+    const f=$("#file").files[0];if(!f)return toast("Выберите файл",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Считаю…";setText("hout","Считаю хэши…");startProgress();
+    try{
+      const r=await hashFile(f);
+      const note=r.info.entropy>7.5?"  (похоже на сжатый/шифрованный)":"";
+      setText("hout",`Файл: ${f.name}\nРазмер: ${r.size} байт (${(r.size/1048576).toFixed(2)} МБ)\nТип: ${r.info.name} (${r.info.mime})\nЭнтропия: ${r.info.entropy.toFixed(2)} бит/байт${note}\n\nMD5     ${r.md5}\nSHA-1   ${r.sha1}\nSHA-224 ${r.sha224}\nSHA-256 ${r.sha256}\nSHA-384 ${r.sha384}\nSHA-512 ${r.sha512}`);
+      log("Файл",f.name);toast("Хэши готовы");
+    }catch(err){setText("hout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Считать хэши";stopProgress();}
+  };
+  $("#verifyGo").onclick=async e=>{
+    const f=$("#file").files[0];const exp=inputVal("expected").toLowerCase();
+    if(!f)return toast("Сначала выберите файл",false);
+    if(!exp)return toast("Введите ожидаемый SHA-256",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Сверяю…";setText("vout","Считаю SHA-256…");startProgress();
+    try{const got=await sha("SHA-256",await f.arrayBuffer());
+      setText("vout",(got.toLowerCase()===exp?"СОВПАДАЕТ":"НЕ СОВПАДАЕТ")+"\n\nожидалось: "+exp+"\nполучено:  "+got);
+      log("Файл","сверка SHA-256",got.toLowerCase()===exp);toast(got.toLowerCase()===exp?"Сумма совпадает":"Сумма не совпадает",got.toLowerCase()===exp);
+    }catch(err){setText("vout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Сверить";stopProgress();}
+  };
+  $$("[data-thash]").forEach(b=>b.onclick=async()=>{
+    const txt=$("#thText").value;const algo=b.dataset.thash;
+    try{
+      let h;
+      if(algo==="md5")h=md5(utf8(txt));
+      else h=await sha(algo.toUpperCase().replace("SHA","SHA-"),utf8(txt));
+      setText("thout",algo.toUpperCase()+": "+h);
+    }catch(err){setText("thout","Ошибка: "+err.message);}
+  });
+  $("#batchGo").onclick=async e=>{
+    const files=[...$("#bfiles").files].slice(0,200);if(!files.length)return toast("Выберите файлы",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Считаю…";setText("bhout","Файлов: "+files.length+"…");startProgress();
+    batchHashRows=[];
+    try{
+      for(let i=0;i<files.length;i++){
+        const f=files[i];
+        try{const r=await hashFile(f);batchHashRows.push([f.name,r.size,r.md5,r.sha1,r.sha256,r.sha512,""]);}
+        catch(err){batchHashRows.push([f.name,f.size,"","","","",err.message]);}
+        setText("bhout",`Обработано ${i+1} из ${files.length}: ${f.name}`);
+      }
+      const errs=batchHashRows.filter(r=>r[6]).length;
+      const lines=["Файлов: "+batchHashRows.length+" · ошибок: "+errs,""];
+      for(const r of batchHashRows)lines.push(r[0].slice(0,44).padEnd(44)+" "+(r[4]||r[6]||"—").slice(0,32));
+      lines.push("","Полные хэши — в CSV.");
+      setText("bhout",lines.join("\n"));$("#batchCsv").disabled=!batchHashRows.length;
+      log("Файлы (пакет)","обработано "+batchHashRows.length);toast("Готово");
+    }finally{btn.disabled=false;btn.textContent="Считать хэши";stopProgress();}
+  };
+  $("#batchCsv").onclick=()=>download("dantatool-hashes.csv",csvText([["Файл","Размер","MD5","SHA1","SHA256","SHA512","Ошибка"],...batchHashRows]),"text/csv;charset=utf-8");
+  $("#cmpGo").onclick=async e=>{
+    const a=$("#cmpA").files[0],b=$("#cmpB").files[0];
+    if(!a||!b)return toast("Выберите два файла",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Сравниваю…";setText("cmpout","Читаю файлы…");startProgress();
+    try{
+      const [ba,bb]=await Promise.all([a.arrayBuffer(),b.arrayBuffer()]);
+      const ua=new Uint8Array(ba),ub=new Uint8Array(bb);
+      const ha=await sha("SHA-256",ba),hb=await sha("SHA-256",bb);
+      let diff=-1;const n=Math.min(ua.length,ub.length);
+      for(let i=0;i<n;i++){if(ua[i]!==ub[i]){diff=i;break;}}
+      const lines=["Файл A: "+a.name+" ("+a.size+" байт)","Файл B: "+b.name+" ("+b.size+" байт)","",
+        "SHA-256 A: "+ha,"SHA-256 B: "+hb,"",
+        diff>=0?"ПЕРВОЕ РАЗЛИЧИЕ: байт "+diff:"Размеры "+(a.size===b.size?"совпадают":"различаются")+
+        (a.size===b.size?" — побайтно файлы совпадают":"")];
+      setText("cmpout",lines.join("\n"));log("Файлы","сравнение");toast("Готово");
+    }catch(err){setText("cmpout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Сравнить";stopProgress();}
+  };
+  $("#exifGo").onclick=async e=>{
+    const f=$("#exifFile").files[0];if(!f)return toast("Выберите изображение",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Читаю…";setText("exout","Читаю EXIF…");startProgress();
+    try{
+      const buf=await f.arrayBuffer();
+      const data=parseExif(buf);
+      setText("exout",exifText(data,f));
+      log("Фото",f.name);toast("Готово");
+    }catch(err){setText("exout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{btn.disabled=false;btn.textContent="Показать EXIF";stopProgress();}
+  };
+}
+
+function parseExif(buf){
+  const b=new Uint8Array(buf);
+  if(b.length<4||b[0]!==0xFF||b[1]!==0xD8)return null;
+  let off=2;
+  while(off+4<b.length){
+    if(b[off]!==0xFF){off++;continue;}
+    const marker=b[off+1];
+    if(marker===0xD8||marker===0x01||(marker>=0xD0&&marker<=0xD7)){off+=2;continue;}
+    if(marker===0xDA||marker===0xD9)break;
+    const len=(b[off+2]<<8)|b[off+3];
+    if(len<2)break;
+    if(marker===0xE1&&off+10<b.length&&b[off+4]===0x45&&b[off+5]===0x78&&b[off+6]===0x69&&b[off+7]===0x66){
+      return parseTiff(b,off+10);
+    }
+    off+=2+len;
+  }
+  return null;
+}
+
+function parseTiff(b,base){
+  const le=b[base]===0x49;
+  const u16=p=>le?(b[p]|(b[p+1]<<8)):((b[p]<<8)|b[p+1]);
+  const u32=p=>le?((b[p]|(b[p+1]<<8)|(b[p+2]<<16)|(b[p+3]<<24))>>>0):(((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0);
+  if(u16(base+2)!==42)return null;
+  const out={};
+  function readIFD(start,kind){
+    if(start<=0||start+2>b.length)return;
+    const count=u16(start);
+    for(let i=0;i<count;i++){
+      const e=start+2+i*12;if(e+12>b.length)break;
+      const tag=u16(e),type=u16(e+2),num=u32(e+4);
+      const sizes={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8};
+      const size=sizes[type]||1,total=size*num;
+      let vp=e+8;
+      if(total>4)vp=base+u32(e+8);
+      if(vp<0||vp>=b.length)continue;
+      const str=()=>{let s="";for(let j=0;j<num;j++){const c=b[vp+j];if(c===0)break;s+=String.fromCharCode(c);}return s;};
+      const rat=p=>{const n1=u32(p),d1=u32(p+4);return d1?n1/d1:0;};
+      if(tag===0x8769){readIFD(base+u32(e+8),"exif");continue;}
+      if(tag===0x8825){readIFD(base+u32(e+8),"gps");continue;}
+      if(kind==="gps"&&(tag===2||tag===4)){
+        const arr=[];for(let j=0;j<3;j++)arr.push(rat(vp+j*8));
+        out[tag===2?"lat":"lon"]=arr;continue;
+      }
+      if(kind==="gps"&&tag===1){out.latRef=str();continue;}
+      if(kind==="gps"&&tag===3){out.lonRef=str();continue;}
+      if(kind==="gps"&&tag===6){out.alt=rat(vp);continue;}
+      const map={
+        0x010F:["Make","str"],0x0110:["Model","str"],0x0131:["Software","str"],
+        0x013B:["Artist","str"],0x8298:["Copyright","str"],
+        0x9003:["DateTimeOriginal","str"],0x9004:["DateTimeDigitized","str"],
+        0xA002:["Width","int"],0xA003:["Height","int"],0xA434:["Lens","str"]
+      };
+      if(map[tag]&&kind!=="gps"){
+        const [label,how]=map[tag];
+        if(how==="str")out[label]=str();
+        else if(type===3)out[label]=u16(vp);
+        else if(type===4)out[label]=u32(vp);
+      }
+    }
+  }
+  readIFD(base+u32(base+4),"ifd0");
+  if(out.lat&&out.lon){
+    const dms=(arr,ref)=>{
+      if(!arr||arr.length<3)return "";
+      const deg=arr[0]+arr[1]/60+arr[2]/3600;
+      return deg.toFixed(6)+"° "+(ref||"");
+    };
+    out.GPS=dms(out.lat,out.latRef)+", "+dms(out.lon,out.lonRef);
+  }
+  return Object.keys(out).length?out:null;
+}
+
+function exifText(data,file){
+  if(!data)return "EXIF не найден.\n\nФайл: "+file.name+"\nЭто может быть PNG, WebP, скриншот или JPEG без метаданных.";
+  const rows=[["Файл",file.name],["Размер",file.size+" байт"]];
+  const labels={Make:"Производитель",Model:"Модель",Lens:"Объектив",Software:"ПО",
+    DateTimeOriginal:"Дата съёмки",DateTimeDigitized:"Оцифровано",Artist:"Автор",
+    Copyright:"Копирайт",Width:"Ширина",Height:"Высота",GPS:"GPS",
+    lat:"Широта (DMS)",lon:"Долгота (DMS)",latRef:"Широта Ref",lonRef:"Долгота Ref",
+    alt:"Высота"};
+  for(const [k,v] of Object.entries(data))rows.push([labels[k]||k,v]);
+  return rows.map(([k,v])=>k.padEnd(16)+String(v)).join("\n");
+}
+
+/* ------------------------------ password ------------------------------ */
+function plural(v,one,few,many){
+  const n=Math.floor(v);
+  if(n%10===1&&n%100!==11)return one;
+  if(n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14))return few;
+  return many;
+}
+function fmtNum(v){
+  if(v>=1e9)return Math.round(v/1e9)+" млрд";
+  if(v>=1e6)return Math.round(v/1e6)+" млн";
+  if(v>=1e3)return Math.round(v/1e3)+" тыс.";
+  return String(Math.round(v));
+}
+function humanTime(sec){
+  if(sec<1)return "мгновенно";
+  for(const [one,few,many,div] of [["год","года","лет",31536000],["день","дня","дней",86400],["час","часа","часов",3600],["минута","минуты","минут",60]]){
+    if(sec>=div){const v=sec/div;return fmtNum(v)+" "+(v>=1e6?many:plural(v,one,few,many));}
+  }
+  return Math.round(sec)+" сек";
+}
+function strength(pw){
+  if(!pw)return {score:0,color:"#ff174f",text:"Введите пароль для анализа."};
+  const n=pw.length;let charset=0;const classes=[];
+  if(/[a-z]/.test(pw)){charset+=26;classes.push("a-z");}
+  if(/[A-Z]/.test(pw)){charset+=26;classes.push("A-Z");}
+  if(/[0-9]/.test(pw)){charset+=10;classes.push("0-9");}
+  if(/[^0-9A-Za-z]/.test(pw)){charset+=40;classes.push("символы");}
+  charset=Math.max(charset,1);
+  const entropy=charset>1?n*Math.log2(charset):0;
+  const common=["123456","password","qwerty","123456789","111111","123123","letmein","admin","iloveyou","000000","qwerty123","1q2w3e4r"].includes(pw.toLowerCase());
+  let score=0;if(n>=8)score++;if(n>=12)score++;if(n>=16)score++;
+  score+=Math.min(classes.length,4);if(common)score=0;score=Math.min(score,10);
+  const color=score<4?"#ff174f":score<7?"#ffd166":"#00e879";
+  const verdict={0:"Очень слабый",1:"Очень слабый",2:"Слабый",3:"Слабый",4:"Средний",
+    5:"Средний",6:"Неплохо",7:"Сильный",8:"Очень сильный",9:"Отличный",10:"Отличный"}[score];
+  const log10=entropy*Math.log10(2);
+  const lines=["Длина: "+n+" символов","Энтропия: "+entropy.toFixed(1)+" бит",
+    "Выполнено условий: "+(classes.length?classes.join(", "):"нет"),
+    "Словарь частого пароля: "+(common?"ДА — немедленно смените":"нет"),
+    "Оценка перебора (GPU, 10 млрд/с): "+humanTime(Math.pow(10,log10-10)),
+    "Оценка перебора (CPU, 1000/с): "+humanTime(Math.pow(10,log10-3))];
+  return {score,color,text:`Оценка: ${score}/10 — ${verdict}\n\n`+lines.join("\n")};
+}
+function randInt(max){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%max;}
+function generate(len,sets){
+  const pools={lower:"abcdefghijklmnopqrstuvwxyz",upper:"ABCDEFGHIJKLMNOPQRSTUVWXYZ",digits:"0123456789",symbols:"!@#$%^&*()-_=+[]{};:,.?/"};
+  const chosen=sets.filter(s=>pools[s]).map(s=>pools[s]);if(!chosen.length)throw new Error("выберите хотя бы один набор");
+  const all=chosen.join("");const out=chosen.map(p=>p[randInt(p.length)]);
+  while(out.length<len)out.push(all[randInt(all.length)]);
+  for(let i=out.length-1;i>0;i--){const j=randInt(i+1);[out[i],out[j]]=[out[j],out[i]];}
+  return out.join("");
+}
+function passphrase(){
+  const words="amber anchor apple arrow atlas autumn beacon birch blaze bloom boulder breeze bridge bronze brook cactus candle canyon cedar chalk cherry cinder cliff cloud cobalt comet copper coral cosmos creek crimson crystal dawn delta desert drift eagle echo ember falcon feather field flame flint forest frost galaxy garden glacier granite grape harbor hazel heron honey indigo island ivory jade jasper jungle kettle lagoon lantern lemon lilac lotus lunar maple marble meadow meteor mint mirror mist moon moss nectar nickel noble north oasis ocean olive onyx opal orbit orchid otter pearl pebble pepper pine planet plum polar pond prism quartz quill rain raven reef ridge river robin rock rose ruby sage sail sand sapphire scarlet shadow shell silver sky slate snow solar spark spring spruce star steel stone storm stream summit sun sunset swamp swift thyme tide tiger timber topaz trail tulip valley velvet violet walnut wave willow wind winter wolf wood zephyr".split(" ");
+  const picked=Array.from({length:4},()=>words[randInt(words.length)]);
+  return picked.join("-")+"-"+(10+randInt(90));
+}
+async function hibp(pw){
+  const hash=hex(await crypto.subtle.digest("SHA-1",utf8(pw))).toUpperCase();
+  const prefix=hash.slice(0,5),suffix=hash.slice(5);
+  const r=await fetch("https://api.pwnedpasswords.com/range/"+prefix);
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const text=await r.text();
+  const line=text.split("\n").find(l=>l.trim().toUpperCase().startsWith(suffix));
+  const count=line?parseInt(line.split(":")[1],10):0;
+  return count?`HIBP: пароль найден ${count.toLocaleString("ru-RU")} раз — смените его.`:"HIBP: совпадений в утечках не найдено.";
+}
+
+function bindPassword(){
+  const pw=$("#pw"),bar=$("#bar");
+  const update=()=>{const r=strength(pw.value);bar.style.width=(r.score*10)+"%";bar.style.background=r.color;};
+  pw.oninput=update;update();
+  $("#showPw").onchange=()=>{pw.type=$("#showPw").checked?"text":"password";};
+  $("#check").onclick=()=>{const r=strength(pw.value);setText("out",r.text);update();log("Пароль","оценка "+r.score+"/10",r.score>=6);};
+  $("#gen").onclick=()=>{
+    try{const len=Math.max(8,Math.min(64,parseInt($("#len").value||"20",10)||20));
+      const sets=$$(".cls:checked").map(x=>x.value);
+      const value=generate(len,sets);setText("gout",value);log("Пароль","сгенерирован, "+len+" символов");toast("Пароль сгенерирован");}
+    catch(err){toast(err.message,false);}
+  };
+  $("#phrase").onclick=()=>{const value=passphrase();setText("gout",value);log("Пароль","пассфраза из 4 слов");};
+  $("#copyGen").onclick=()=>{const t=$("#gout").textContent;if(t&&!t.startsWith("Сгенерированный"))copyText(t);};
+  $("#hibp").onclick=async()=>{
+    if(!pw.value)return toast("Введите пароль",false);
+    setText("out","Проверяю HIBP…");startProgress();
+    try{setText("out",await hibp(pw.value));log("Пароль","HIBP");}
+    catch(err){setText("out","HIBP: "+err.message);}
+    finally{stopProgress();}
+  };
+}
+
+/* ------------------------------ text ------------------------------ */
+function bindText(){
+  $$("[data-op]").forEach(b=>b.onclick=async()=>{
+    try{setText("out",await textOp(b.dataset.op,$("#tx").value));}
+    catch(err){setText("out","Ошибка: "+err.message);}
+  });
+}
+function b64e(s){let bin="";utf8(s).forEach(b=>bin+=String.fromCharCode(b));return btoa(bin);}
+function b64d(s){const bin=atob(s.trim());return fromUtf8(Uint8Array.from(bin,c=>c.charCodeAt(0)));}
+async function textOp(op,src){
+  if(op==="hex_e")return [...utf8(src)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(op==="hex_d"){const h=src.replace(/[^0-9a-f]/gi,"");if(h.length%2)throw new Error("нечётная длина HEX");return fromUtf8(Uint8Array.from(h.match(/../g)||[],x=>parseInt(x,16)));}
+  if(op==="b64_e")return b64e(src);
+  if(op==="b64_d")return b64d(src);
+  if(op==="url_e")return encodeURIComponent(src);
+  if(op==="url_d")return decodeURIComponent(src);
+  if(op==="json")return JSON.stringify(JSON.parse(src),null,2);
+  if(op==="sha")return "SHA-256: "+await sha("SHA-256",utf8(src));
+  if(op==="jwt"){
+    const p=src.trim().split(".");
+    if(p.length<2)throw new Error("не похоже на JWT");
+    const dec=s=>JSON.parse(fromUtf8(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0))));
+    return JSON.stringify({header:dec(p[0]),payload:dec(p[1]),signature_present:p.length>2&&!!p[2]},null,2)+"\n\nПодпись не проверяется.";
+  }
+  if(op==="ts"){
+    const n=Number(src.replace(",","."));let dt;
+    if(!Number.isNaN(n)&&src.trim()!=="")dt=new Date(Math.abs(n)>1e12?n:n*1000);
+    else dt=new Date(src);
+    if(isNaN(dt))throw new Error("введите Unix-время или дату ISO");
     return `Unix (сек): ${Math.floor(dt.getTime()/1000)}\nUTC: ${dt.toISOString().replace("T"," ").slice(0,19)}\nЛокально: ${dt.toLocaleString("ru-RU")}`;
   }
-  if (op === "uuid") return crypto.randomUUID();
-  if (op === "html_e") return src.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  if (op === "html_d"){ const t = document.createElement("textarea"); t.innerHTML = src; return t.value; }
+  if(op==="uuid")return crypto.randomUUID();
+  if(op==="url"){
+    const u=new URL(src);const rows=[["protocol",u.protocol],["host",u.host],["hostname",u.hostname],
+      ["port",u.port||"(по умолчанию)"],["pathname",u.pathname],["search",u.search],["hash",u.hash]];
+    for(const [k,v] of u.searchParams.entries())rows.push(["param "+k,v]);
+    return rows.map(([k,v])=>k.padEnd(16)+v).join("\n");
+  }
+  if(op==="html_e")return src.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  if(op==="html_d"){const t=document.createElement("textarea");t.innerHTML=src;return t.value;}
   return "?";
 }
 
-function strength(pw){
-  const n = pw.length;
-  let charset = 0, classes = 0;
-  if (/[a-z]/.test(pw)){ charset += 26; classes++; }
-  if (/[A-Z]/.test(pw)){ charset += 26; classes++; }
-  if (/[0-9]/.test(pw)){ charset += 10; classes++; }
-  if (/[^0-9A-Za-z]/.test(pw)){ charset += 40; classes++; }
-  const entropy = n && charset > 1 ? n * Math.log2(charset) : 0;
-  const common = ["123456","password","qwerty","123456789","111111","123123","letmein","admin"].includes(pw.toLowerCase());
-  let score = 0;
-  if (n >= 8) score++; if (n >= 12) score++; if (n >= 16) score++;
-  score += Math.min(classes, 4); if (common) score = 0; score = Math.min(score, 10);
-  const color = score < 4 ? "#ff174f" : score < 7 ? "#ffd166" : "#00e879";
-  const verdict = score < 3 ? "Очень слабый" : score < 5 ? "Слабый" : score < 7 ? "Средний" : score < 9 ? "Сильный" : "Отличный";
-  return {score, color, text:`Оценка: ${score}/10 — ${verdict}\nДлина: ${n}\nЭнтропия: ${entropy.toFixed(1)} бит\nСловарь частых: ${common ? "ДА" : "нет"}`};
-}
-
-function generate(len, sets){
-  const pools = {
-    lower:"abcdefghijklmnopqrstuvwxyz", upper:"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-    digits:"0123456789", symbols:"!@#$%^&*()-_=+[]{};:,.?/"
+/* ------------------------------ history/settings ------------------------------ */
+function bindHistory(){
+  const draw=()=>{
+    const q=inputVal("hfilter").toLowerCase();
+    const rows=q?history.filter(r=>r.action.toLowerCase().includes(q)||r.summary.toLowerCase().includes(q)):history;
+    const lines=q?["Фильтр «"+q+"»: показано "+rows.length+" из "+history.length,""]:[];
+    for(const r of rows)lines.push("["+r.time+"] "+r.action.padEnd(18)+r.summary);
+    setText("hout",lines.join("\n")||(q?"Ничего не найдено.":"Пока пусто."));
   };
-  const chosen = sets.filter(s => pools[s]).map(s => pools[s]);
-  if (!chosen.length) throw new Error("выберите хотя бы один набор");
-  const all = chosen.join("");
-  const out = chosen.map(p => p[Math.floor(Math.random()*p.length)]);
-  while (out.length < len) out.push(all[Math.floor(Math.random()*all.length)]);
-  return out.sort(() => Math.random() - .5).join("");
+  draw();
+  $("#hfilter").oninput=draw;
+  $("#hreset").onclick=()=>{$("#hfilter").value="";draw();};
+  $("#hexport").onclick=()=>{const text="DantaTool 3.0 — история\n\n"+history.map(r=>"["+r.time+"] "+r.action.padEnd(18)+r.summary).join("\n");download("dantatool-history.txt",text);};
+  $("#hexportJson").onclick=()=>download("dantatool-history.json",JSON.stringify(history,null,2),"application/json;charset=utf-8");
+  $("#hclear").onclick=()=>{if(!confirm("Очистить историю в этом браузере?"))return;history=[];storeSet("history",history);draw();toast("История очищена");};
+}
+function bindSettings(){
+  $("#saveSettings").onclick=()=>{
+    const t=Math.max(3,Math.min(60,parseInt($("#timeout").value||"10",10)||10));
+    settings.timeout=t;settings.online=$("#setOnline").checked;settings.mx=$("#setMx").checked;
+    storeSet("settings",settings);$("#timeout").value=t;toast("Настройки сохранены");log("Настройки","таймаут "+t+" с");
+  };
+  $("#resetSettings").onclick=()=>{settings={timeout:10,online:true,mx:true};storeSet("settings",settings);render();toast("Сброшено");};
 }
 
-function passphrase(){
-  const words = "amber anchor apple arrow atlas autumn beacon birch blaze bloom boulder breeze bridge bronze brook cactus candle canyon cedar chalk cherry cinder cliff cloud cobalt comet copper coral cosmos creek crimson crystal dawn delta desert drift eagle echo ember falcon feather field flame flint forest frost galaxy garden glacier granite grape harbor hazel heron honey indigo island ivory jade jasper jungle kettle lagoon lantern lemon lilac lotus lunar maple marble meadow meteor mint mirror mist moon moss nectar nickel noble north oasis ocean olive onyx opal orbit orchid otter pearl pebble pepper pine planet plum polar pond prism quartz quill rain raven reef ridge river robin rock rose ruby sage sail sand sapphire scarlet shadow shell silver sky slate snow solar spark spring spruce star steel stone storm stream summit sun sunset swamp swift thyme tide tiger timber topaz trail tulip valley velvet violet walnut wave willow wind winter wolf wood zephyr".split(" ");
-  const picked = Array.from({length:4}, () => words[Math.floor(Math.random()*words.length)]);
-  return picked.join("-") + "-" + (10 + Math.floor(Math.random()*90));
+/* ------------------------------ navigation ------------------------------ */
+function navigate(tab,value,auto){
+  current=tab;pending=value!=null?{value,auto:!!auto}:null;render();
+  if(window.innerWidth<820)window.scrollTo({top:0,behavior:"smooth"});
 }
-
-async function hibp(pw){
-  const hash = hex(await crypto.subtle.digest("SHA-1", utf8(pw))).toUpperCase();
-  const prefix = hash.slice(0,5), suffix = hash.slice(5);
-  const r = await fetch("https://api.pwnedpasswords.com/range/" + prefix);
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  const text = await r.text();
-  const line = text.split("\n").find(l => l.trim().toUpperCase().startsWith(suffix));
-  const count = line ? parseInt(line.split(":")[1], 10) : 0;
-  return count ? `HIBP: пароль найден ${count.toLocaleString("ru-RU")} раз — смените его.` : "HIBP: совпадений в утечках не найдено.";
-}
-
-$("#nav").addEventListener("click", e => {
-  const b = e.target.closest("button[data-tab]");
-  if (!b) return;
-  current = b.dataset.tab;
-  render();
+$("#nav").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-tab]");if(!b)return;
+  navigate(b.dataset.tab);
 });
+$("#brand").onclick=()=>navigate("dashboard");
+$("#quickGo").onclick=quickSearch;
+$("#quick").addEventListener("keydown",e=>{if(e.key==="Enter")quickSearch();});
+function quickSearch(){
+  const v=inputVal("quick");if(!v)return;
+  let tab="domain";
+  if(v.includes("@"))tab="contacts";
+  else if(/^\d{1,3}(\.\d{1,3}){3}$/.test(v)||v.includes(":"))tab="ip";
+  else if(/^[+\d][\d\s()\-]{6,}$/.test(v))tab="phone";
+  navigate(tab,v,true);
+}
+document.addEventListener("keydown",e=>{
+  if(!e.altKey)return;
+  const n=parseInt(e.key,10);
+  const order=["dashboard","phone","contacts","ip","domain","security","owner","network","files","password","text","history","settings","about"];
+  if(n>=1&&n<=9){e.preventDefault();navigate(order[n-1]);}
+  if(e.key==="0"){e.preventDefault();navigate("settings");}
+});
+view.addEventListener("click",e=>{
+  const c=e.target.closest("[data-copy]");
+  if(c){const el=document.getElementById(c.dataset.copy);if(el)copyText(el.textContent);return;}
+  const s=e.target.closest("[data-save]");
+  if(s){const el=document.getElementById(s.dataset.save);if(el)download(s.dataset.name||"dantatool.txt",el.textContent);}
+});
+
 render();
 </script>
 </body>

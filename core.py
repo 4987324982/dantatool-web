@@ -599,7 +599,8 @@ def port_scan(host, ports=None, timeout=1.5):
 def _console_text(data):
     if not data:
         return ""
-    for enc in ("cp866", "utf-8", "cp1251"):
+    encs = ("cp866", "utf-8", "cp1251") if os.name == "nt" else ("utf-8", "cp1251")
+    for enc in encs:
         try:
             return data.decode(enc)
         except Exception:
@@ -607,8 +608,11 @@ def _console_text(data):
     return data.decode("utf-8", "replace")
 
 
-def ping_host(host, count=4, timeout=5):
-    cmd = ["ping", "-n", str(count), host]
+def ping_host(host, count=4, timeout=8):
+    if os.name == "nt":
+        cmd = ["ping", "-n", str(count), host]
+    else:
+        cmd = ["ping", "-c", str(count), "-W", "2", host]
     try:
         res = subprocess.run(cmd, capture_output=True, timeout=timeout,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -620,12 +624,13 @@ def ping_host(host, count=4, timeout=5):
         s = ln.strip()
         if not s:
             continue
-        if re.search(r"time[=<]|TTL|TTL=|Среднее|Average|packets|Передан|Распакет|Потеряно|потеря", s, re.I):
+        if re.search(r"time[=<]|TTL|TTL=|ttl=|Среднее|Average|packets|Передан|Распакет|Потеряно|потеря", s, re.I):
             lines.append(s)
-    loss = re.search(r"\((\d+)%\s+(?:loss|потерь)", out, re.I)
-    ttl = re.search(r"TTL=(\d+)|TTL\s*=(\d+)", out, re.I)
+    loss = re.search(r"\((\d+)%\s+(?:loss|потерь)", out, re.I) or \
+        re.search(r"(\d+)%\s+packet loss", out, re.I)
+    ttl = re.search(r"TTL[=:\s]+(\d+)|ttl=(\d+)", out, re.I)
     total = []
-    if "Пингуется" in out or re.search(r"Pinging|ОБМЕН|Reply", out, re.I):
+    if "Пингуется" in out or re.search(r"Pinging|ОБМЕН|Reply|bytes from", out, re.I):
         total.append("Узел отвечает на ICMP (ping)")
     if loss:
         total.append("Потери: %s%%" % loss.group(1))
@@ -1281,7 +1286,16 @@ def whois_summary(text):
 
 # ------------------------------------------------------------- network -----
 def traceroute(host, max_hops=15, timeout=45):
-    cmd = ["tracert", "-d", "-h", str(max_hops), "-w", "700", host]
+    if os.name == "nt":
+        cmd = ["tracert", "-d", "-h", str(max_hops), "-w", "700", host]
+    else:
+        import shutil
+        if shutil.which("traceroute"):
+            cmd = ["traceroute", "-n", "-m", str(max_hops), "-q", "1", "-w", "2", host]
+        elif shutil.which("tracepath"):
+            cmd = ["tracepath", "-n", "-m", str(max_hops), host]
+        else:
+            return "Traceroute недоступен: в системе нет traceroute/tracepath."
     try:
         res = subprocess.run(cmd, capture_output=True, timeout=timeout,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

@@ -8,6 +8,7 @@ import ipaddress
 import json
 import os
 import socket
+import subprocess
 import threading
 import time
 from collections import defaultdict, deque
@@ -21,7 +22,7 @@ import core
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(BASE, "index.html")
-MAX_BODY = 20000
+MAX_BODY = 100000
 RATE_LIMIT = 40
 RATE_WINDOW = 60.0
 
@@ -144,43 +145,244 @@ def ip_text(r):
     return "\n".join(lines)
 
 
+def _timeout(data, default=10.0):
+    try:
+        value = float(data.get("timeout", default))
+    except (TypeError, ValueError):
+        value = default
+    return max(3.0, min(60.0, value))
+
+
+def _lines(data, key="lines", limit=500):
+    raw = data.get(key, "")
+    if isinstance(raw, list):
+        items = [str(x) for x in raw]
+    else:
+        items = str(raw).splitlines()
+    return [x.strip() for x in items if x.strip()][:limit]
+
+
+def _decode_console(raw):
+    if not raw:
+        return ""
+    for enc in ("utf-8", "cp866", "cp1251"):
+        try:
+            return raw.decode(enc)
+        except Exception:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def _server_config(timeout=15):
+    try:
+        if os.name == "nt":
+            cmd = ["ipconfig", "/all"]
+        else:
+            cmd = ["sh", "-c", "ip addr 2>/dev/null || ifconfig -a 2>/dev/null"]
+        res = subprocess.run(cmd, capture_output=True, timeout=timeout)
+        text = (_decode_console(res.stdout) or _decode_console(res.stderr)).strip()
+        return text[:12000] if text else "Пустой ответ системы."
+    except Exception as e:  # noqa: BLE001
+        return "Ошибка чтения конфигурации: %s" % type(e).__name__
+
+
+def _server_listening(timeout=15):
+    try:
+        if os.name == "nt":
+            cmd = ["netstat", "-ano"]
+        else:
+            cmd = ["sh", "-c", "ss -lnt 2>/dev/null || netstat -lnt 2>/dev/null"]
+        res = subprocess.run(cmd, capture_output=True, timeout=timeout)
+        text = (_decode_console(res.stdout) or _decode_console(res.stderr)).strip()
+        return text[:12000] if text else "Слушающие порты не найдены."
+    except Exception as e:  # noqa: BLE001
+        return "Ошибка чтения портов: %s" % type(e).__name__
+
+
+def _port_spec(spec):
+    spec = (spec or "").strip().lower()
+    if spec in ("", "common", "частые"):
+        return [p for p, _ in core.COMMON_PORTS]
+    ports = []
+    for part in spec.replace(";", ",").split(","):
+        part = part.strip()
+        if "-" in part:
+            try:
+                a, b = part.split("-", 1)
+                ports.extend(range(int(a), int(b) + 1))
+            except Exception:
+                pass
+        elif part.isdigit():
+            ports.append(int(part))
+    return [p for p in ports if 1 <= p <= 65535][:200]
+
+
+def _ports_text(host, ports):
+    openp = core.port_scan(host, ports)
+    if not openp:
+        return "Открытых портов не найдено (%d проверено)." % len(ports)
+    names = {p: n for p, n in core.COMMON_PORTS}
+    out = ["Открытые порты %s:" % host, ""]
+    for port, banner in openp:
+        line = "  %5d/tcp  %-11s" % (port, names.get(port, "—"))
+        if banner:
+            line += "  " + banner
+        out.append(line)
+    return "\n".join(out)
+
+
+def _phone_batch_text(rows, total, invalid):
+    out = ["Обработано: %d · невалидных: %d" % (total, invalid), ""]
+    for row in rows:
+        out.append("%-24s %-9s %-16s %s" % (
+            row[1] or row[0][:24], "ок" if row[2] == "да" else "ошибка",
+            row[3] or "—", row[4] or row[5]))
+    return "\n".join(out)
+
+
+def _ip_batch_text(rows):
+    errors = sum(1 for r in rows if r[4] == "неверный IP")
+    out = ["Проверено: %d · ошибок: %d" % (len(rows), errors), ""]
+    for ip, typ, ver, ptr, geo in rows:
+        out.append("%-39s %-22s %-5s %s %s" % (ip, typ, ver, ptr, geo))
+    return "\n".join(out)
+
+
 def handle_api(path, data):
+    timeout = _timeout(data)
     if path == "/api/phone":
         return phone_text(contacts.parse_phone(str(data.get("q", ""))[:40]))
+    if path == "/api/phone-batch":
+        lines = _lines(data, limit=500)
+        rows, invalid = [], 0
+        for line in lines:
+            r = contacts.parse_phone(line)
+            if r.get("ok"):
+                if not r.get("valid"):
+                    invalid += 1
+                detail = r.get("operator") or r.get("type") or ""
+                rows.append([line, r["formatted"], "да" if r.get("valid") else "нет",
+                             r.get("country", ""), detail,
+                             "; ".join(r.get("warnings", []))])
+            else:
+                invalid += 1
+                rows.append([line, "", "нет", "", "", r.get("error", "")])
+        return {"text": _phone_batch_text(rows, len(lines), invalid), "rows": rows}
     if path == "/api/email":
         return email_text(contacts.validate_email(str(data.get("q", ""))[:254],
-                                                  timeout=8.0))
+                                                  mx=bool(data.get("mx", True)),
+                                                  timeout=timeout))
+    if path == "/api/contact-batch":
+        lines = _lines(data, limit=200)
+        rows, cache = [], {}
+        for item in lines:
+            kind = contacts.detect_kind(item)
+            if kind == "email":
+                r = contacts.validate_email(item, mx=bool(data.get("mx", True)),
+                                            timeout=timeout, mx_cache=cache)
+                if not r.get("ok"):
+                    rows.append([item, kind, "ОШИБКА", item, r.get("error", ""), ""])
+                else:
+                    verdict = {"OK": "OK", "Подозрительный": "ПОДОЗР"}.get(
+                        r.get("verdict"), r.get("verdict", "—"))
+                    detail = "; ".join(r.get("warnings", [])) or (
+                        r.get("mx") and r["mx"][0][1]) or ""
+                    rows.append([item, kind, verdict, r["normalized"], detail,
+                                 r.get("verdict", "")])
+            else:
+                r = contacts.parse_phone(item)
+                if not r.get("ok"):
+                    rows.append([item, kind, "ОШИБКА", item, r.get("error", ""),
+                                 "не распознан"])
+                else:
+                    rows.append([item, kind, "OK" if r.get("valid") else "ПРОВЕРЬ",
+                                 r["e164"], "%s · %s" % (
+                                     r.get("country"), r.get("operator") or r.get("type")),
+                                 "валиден" if r.get("valid") else "невалиден"])
+        ok_n = sum(1 for r in rows if r[2] == "OK")
+        out = ["Проверено: %d · OK: %d · требуют внимания: %d" % (
+            len(rows), ok_n, len(rows) - ok_n), ""]
+        for item, kind, verdict, norm, detail, _v in rows:
+            out.append("%-8s %-34s %s" % (verdict, norm[:34], detail))
+        return {"text": "\n".join(out), "rows": rows}
     if path == "/api/ip":
         return ip_text(core.analyze_ip(str(data.get("q", ""))[:80],
                                        online=bool(data.get("online", True)),
-                                       timeout=10.0))
+                                       timeout=timeout))
+    if path == "/api/myip":
+        ip = str(data.get("_client_ip") or "").strip()
+        if not ip:
+            ip = core.public_ip(timeout=timeout) or ""
+        return ip or "Не удалось определить IP."
+    if path == "/api/ip-batch":
+        lines = _lines(data, limit=100)
+        rows = core.batch_ip(lines, timeout=min(timeout, 5.0))
+        return {"text": _ip_batch_text(rows), "rows": rows}
     if path == "/api/dns":
         domain = str(data.get("domain", ""))[:253]
         mode = data.get("mode", "one")
         if mode == "all":
-            return core.dns_lookup(domain, timeout=8.0)
+            return core.dns_lookup(domain, timeout=timeout)
         rtype = str(data.get("type", "A")).upper()[:12]
-        return core.dns_query(domain, rtype, timeout=8.0)
+        return core.dns_query(domain, rtype, timeout=timeout)
     if path == "/api/whois":
         domain = str(data.get("domain", ""))[:253]
-        raw = core.whois_query(domain, timeout=10.0, limit=2500)
+        raw = core.whois_query(domain, timeout=timeout, limit=2500)
         return core.whois_summary(raw) + "\n\n--- сырой ответ ---\n" + raw
     if path == "/api/http":
-        return core.http_headers(str(data.get("url", ""))[:500], timeout=10.0)
+        return core.http_headers(str(data.get("url", ""))[:500], timeout=timeout)
     if path == "/api/tls":
-        return core.tls_info(str(data.get("host", ""))[:253], timeout=10.0)
+        return core.tls_info(str(data.get("host", ""))[:253], timeout=timeout)
     if path == "/api/subdomains":
-        return core.crtsh_subdomains(str(data.get("domain", ""))[:253], timeout=30.0)
+        return core.crtsh_subdomains(str(data.get("domain", ""))[:253],
+                                     timeout=max(timeout, 15.0))
     if path == "/api/mail":
-        return core.mail_policy(str(data.get("domain", ""))[:253], timeout=8.0)
+        return core.mail_policy(str(data.get("domain", ""))[:253], timeout=timeout)
     if path == "/api/prop":
-        return core.dns_propagation(str(data.get("domain", ""))[:253], timeout=8.0)
+        return core.dns_propagation(str(data.get("domain", ""))[:253],
+                                    timeout=timeout)
     if path == "/api/tech":
-        return core.site_tech(str(data.get("url", ""))[:500], timeout=10.0)
+        return core.site_tech(str(data.get("url", ""))[:500], timeout=timeout)
+    if path == "/api/site-audit":
+        host = str(data.get("host", ""))[:253]
+        text = core.site_audit("https://" + host, timeout=timeout)
+        days = core.cert_days_left(host, timeout=timeout)
+        if days is not None:
+            text += "\nСертификат: осталось %d дн.%s" % (
+                days, "  ! скоро истекает" if days < 14 else "")
+        return text
+    if path == "/api/site-files":
+        return core.site_files(str(data.get("host", ""))[:253], timeout=timeout)
     if path == "/api/owner":
-        return core.site_owner(str(data.get("url", ""))[:500], timeout=12.0)
+        return core.site_owner(str(data.get("url", ""))[:500], timeout=timeout)
     if path == "/api/security":
-        return core.security_audit(str(data.get("url", ""))[:500], timeout=12.0)
+        return core.security_audit(str(data.get("url", ""))[:500], timeout=timeout)
+    if path == "/api/cidr":
+        return core.subnet_info(str(data.get("cidr", ""))[:64])
+    if path == "/api/ports":
+        host = str(data.get("host", ""))[:253].strip()
+        ports = _port_spec(str(data.get("ports", "common"))[:300])
+        if not host:
+            raise ValueError("Укажите хост")
+        if not ports:
+            raise ValueError("Укажите порты")
+        return _ports_text(host, ports)
+    if path == "/api/ping":
+        host = str(data.get("host", ""))[:253].strip()
+        if not host:
+            raise ValueError("Укажите хост")
+        return core.ping_host(host)
+    if path == "/api/traceroute":
+        host = str(data.get("host", ""))[:253].strip()
+        if not host:
+            raise ValueError("Укажите хост")
+        return core.traceroute(host)
+    if path == "/api/local":
+        return core.local_info()
+    if path == "/api/local-config":
+        return _server_config(timeout=timeout)
+    if path == "/api/local-ports":
+        return _server_listening(timeout=timeout)
     raise KeyError(path)
 
 
@@ -228,7 +430,9 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
-        client = self.client_address[0]
+        forwarded_header = self.headers.get("X-Forwarded-For", "")
+        client = (forwarded_header.split(",")[0].strip() if forwarded_header
+                  else self.client_address[0])
         if not rate_ok(client):
             self._json(429, {"ok": False, "error": "Слишком много запросов, подождите минуту."})
             return
@@ -247,8 +451,11 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._json(400, {"ok": False, "error": "Ожидается JSON-объект."})
             return
+        forwarded = self.headers.get("X-Forwarded-For", "")
+        data["_client_ip"] = (forwarded.split(",")[0].strip() if forwarded
+                              else self.client_address[0])
         try:
-            text = handle_api(path, data)
+            result = handle_api(path, data)
         except KeyError:
             self._json(404, {"ok": False, "error": "Неизвестный метод."})
             return
@@ -258,12 +465,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             self._json(502, {"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
             return
-        if isinstance(text, str) and "ValueError" in text and (
-                "Не удалось открыть" in text or "Ошибка запроса" in text):
+        if isinstance(result, str) and "ValueError" in result and (
+                "Не удалось открыть" in result or "Ошибка запроса" in result):
             self._json(400, {"ok": False,
                              "error": "Внутренние и локальные адреса запрещены."})
             return
-        self._json(200, {"ok": True, "text": text})
+        payload = {"ok": True}
+        if isinstance(result, dict):
+            payload.update(result)
+        else:
+            payload["text"] = result
+        self._json(200, payload)
 
 
 def main():
