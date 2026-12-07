@@ -234,6 +234,10 @@ function cleanHost(v){
   if(v.includes("://"))v=v.split("://")[1];
   return v.split("/")[0].split("?")[0].split("#")[0];
 }
+function asUrl(v){
+  v=(v||"").trim();
+  return /^https?:\/\//i.test(v)?v:"https://"+v;
+}
 function hex(buf){return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 function utf8(s){return new TextEncoder().encode(s);}
 function fromUtf8(b){return new TextDecoder("utf-8",{fatal:false}).decode(b);}
@@ -379,7 +383,7 @@ function domainHTML(){
       <select id="rtype">${types.map(t=>`<option${t==="TXT"?" selected":""}>${t}</option>`).join("")}</select>
       <button class="small" id="dnsType">ЗАПРОС</button></div>
     <div class="row" style="margin-top:9px">
-      <button class="primary" data-act="dns">DNS-ЗАПИСИ</button>
+      <button class="primary" id="go" data-act="dns">DNS-ЗАПИСИ</button>
       <button data-act="whois">WHOIS</button><button data-act="http">HTTP</button>
       <button data-act="tls">TLS</button><button data-act="audit">АУДИТ САЙТА</button>
       <button data-act="files">ФАЙЛЫ САЙТА</button><button data-act="subs">СУБДОМЕНЫ</button>
@@ -603,7 +607,7 @@ function bind(){
   if(current==="domain")bindDomain();
   if(current==="security"||current==="owner"){
     const go=$("#go");if(go)go.onclick=()=>run(go,current==="security"?"/api/security":"/api/owner",
-      current==="security"?{url:inputVal("q")}:{url:inputVal("q")},"out",
+      {url:asUrl(inputVal("q"))},"out",
       current==="security"?"Безопасность":"Владелец",inputVal("q"));
   }
   if(current==="network")bindNetwork();
@@ -1004,7 +1008,10 @@ function exifText(data,file){
     Copyright:"Копирайт",Width:"Ширина",Height:"Высота",GPS:"GPS",
     lat:"Широта (DMS)",lon:"Долгота (DMS)",latRef:"Широта Ref",lonRef:"Долгота Ref",
     alt:"Высота"};
-  for(const [k,v] of Object.entries(data))rows.push([labels[k]||k,v]);
+  for(const [k,v] of Object.entries(data)){
+    if(["lat","lon","latRef","lonRef"].includes(k))continue;
+    rows.push([labels[k]||k,v]);
+  }
   return rows.map(([k,v])=>k.padEnd(16)+String(v)).join("\n");
 }
 

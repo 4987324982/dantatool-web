@@ -173,6 +173,44 @@ def _decode_console(raw):
     return raw.decode("utf-8", "replace")
 
 
+def _server_net_summary():
+    lines = ["Утилиты ip/ifconfig в контейнере недоступны.",
+             "Базовые данные без системных команд:", ""]
+    try:
+        lines.append("Имя хоста: %s" % socket.gethostname())
+    except Exception:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            addr = info[4][0]
+            if addr not in lines:
+                lines.append("IPv4: %s" % addr)
+    except Exception:
+        pass
+    try:
+        if os.path.isdir("/sys/class/net"):
+            lines.append("")
+            lines.append("Интерфейсы (/sys/class/net):")
+            for iface in sorted(os.listdir("/sys/class/net")):
+                mac_path = "/sys/class/net/%s/address" % iface
+                state_path = "/sys/class/net/%s/operstate" % iface
+                mac = state = "?"
+                try:
+                    with open(mac_path) as f:
+                        mac = f.read().strip()
+                except Exception:
+                    pass
+                try:
+                    with open(state_path) as f:
+                        state = f.read().strip()
+                except Exception:
+                    pass
+                lines.append("  %-12s %-18s %s" % (iface, mac, state))
+    except Exception:
+        pass
+    return "\n".join(lines)
+
+
 def _server_config(timeout=15):
     try:
         if os.name == "nt":
@@ -180,8 +218,10 @@ def _server_config(timeout=15):
         else:
             cmd = ["sh", "-c", "ip addr 2>/dev/null || ifconfig -a 2>/dev/null"]
         res = subprocess.run(cmd, capture_output=True, timeout=timeout)
-        text = (_decode_console(res.stdout) or _decode_console(res.stderr)).strip()
-        return text[:12000] if text else "Пустой ответ системы."
+        text = (_decode_console(res.stdout) or "").strip()
+        if text:
+            return text[:12000]
+        return _server_net_summary()
     except Exception as e:  # noqa: BLE001
         return "Ошибка чтения конфигурации: %s" % type(e).__name__
 
@@ -193,8 +233,13 @@ def _server_listening(timeout=15):
         else:
             cmd = ["sh", "-c", "ss -lnt 2>/dev/null || netstat -lnt 2>/dev/null"]
         res = subprocess.run(cmd, capture_output=True, timeout=timeout)
-        text = (_decode_console(res.stdout) or _decode_console(res.stderr)).strip()
-        return text[:12000] if text else "Слушающие порты не найдены."
+        text = (_decode_console(res.stdout) or "").strip()
+        if text:
+            return text[:12000]
+        err = _decode_console(res.stderr)
+        if res.returncode == 127 or "not found" in err or "не найден" in err:
+            return "Утилиты ss/netstat в контейнере недоступны.\nСписок слушающих портов сервера не раскрывается."
+        return "Слушающие порты не найдены."
     except Exception as e:  # noqa: BLE001
         return "Ошибка чтения портов: %s" % type(e).__name__
 
