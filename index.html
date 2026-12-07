@@ -389,6 +389,17 @@ function phoneHTML(){
     </div>
     ${outBlock("bout","dantatool-phones.txt","Пакетный результат появится здесь.")}
   </div>
+  <div class="card"><h2>ЧТО ОПРЕДЕЛЯЕТСЯ ПО НОМЕРУ</h2>
+    <table>
+      <tr><th>Данные</th><th>Результат</th></tr>
+      <tr><td>Страна и код</td><td>определяются всегда</td></tr>
+      <tr><td>Оператор</td><td>по коду; после переноса номера (MNP) может отличаться</td></tr>
+      <tr><td>Тип</td><td>мобильный, городской или сервисный</td></tr>
+      <tr><td>Город</td><td>только для городского кода</td></tr>
+      <tr><td>Регион мобильного</td><td>не определяется: коды федеральные</td></tr>
+      <tr><td>IP и местоположение</td><td>не определяются</td></tr>
+    </table>
+  </div>
   <div class="card"><h2>ПОЧЕМУ НЕЛЬЗЯ УЗНАТЬ IP И ГОРОД ПО НОМЕРУ</h2>
     <p class="note">Симка не имеет IP. Адрес получает устройство при подключении к сети: он меняется при каждой сессии, а за NAT оператора один адрес делят тысячи абонентов. Номер переносится между операторами (MNP).</p>
     <p class="note">По номеру определяются страна, оператор, тип и для городского номера — город по коду. Мобильные коды в РФ федеральные, поэтому регион по ним не определяется: сайт честно пишет «не определяется», а не подставляет случайный город.</p>
@@ -703,7 +714,7 @@ function bindPhone(){
     catch(err){setText("bout","Ошибка: "+err.message);toast(err.message,false);}
     finally{btn.disabled=false;btn.textContent="Проверить список";stopProgress();}
   };
-  $("#csvPhone").onclick=()=>download("dantatool-phones.csv",csvText([["Ввод","Формат","Валиден","Страна","Оператор/тип","Замечания"],...phoneRows]),"text/csv;charset=utf-8");
+  $("#csvPhone").onclick=()=>download("dantatool-phones.csv",csvText([["Ввод","Формат","Валиден","Страна","Оператор/тип","Замечания","Регион"],...phoneRows]),"text/csv;charset=utf-8");
   $("#myipFromPhone").onclick=()=>{
     navigate("ip");
     setTimeout(()=>{const b=$("#myip");if(b)b.click();},150);

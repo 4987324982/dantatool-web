@@ -243,6 +243,13 @@ def parse_phone(raw):
         region_note = "нет офлайн-базы регионов для этой страны"
     res["region"] = region
     res["region_note"] = region_note
+    if cc == "7" and country == "Россия":
+        if ptype == "Мобильный":
+            res["warnings"].append(
+                "Оператор определён по коду; после переноса номера (MNP) может отличаться")
+        elif region:
+            res["warnings"].append(
+                "Город определён по коду зоны; внутри зоны возможны другие населённые пункты")
 
     res["formatted"] = _format_phone(cc, nat, country)
 

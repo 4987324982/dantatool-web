@@ -353,7 +353,8 @@ def handle_api(path, data):
                 detail = r.get("operator") or r.get("type") or ""
                 rows.append([line, r["formatted"], "да" if r.get("valid") else "нет",
                              r.get("country", ""), detail,
-                             "; ".join(r.get("warnings", []))])
+                             "; ".join(r.get("warnings", [])),
+                             r.get("region") or ""])
             else:
                 invalid += 1
                 rows.append([line, "", "нет", "", "", r.get("error", "")])

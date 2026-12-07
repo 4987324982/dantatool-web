@@ -117,6 +117,12 @@ def analyze_phone(raw):
     else:
         res["region"] = None
         res["region_note"] = "код не найден в офлайн-базе городов"
+    if res.get("kind") == "Мобильный (РФ)":
+        res["warnings"].append(
+            "Оператор определён по коду; после переноса номера (MNP) может отличаться")
+    elif res.get("region"):
+        res["warnings"].append(
+            "Город определён по коду зоны; внутри зоны возможны другие населённые пункты")
     return res
 
 
