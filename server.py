@@ -181,9 +181,11 @@ def _server_net_summary():
     except Exception:
         pass
     try:
+        seen = set()
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             addr = info[4][0]
-            if addr not in lines:
+            if addr not in seen:
+                seen.add(addr)
                 lines.append("IPv4: %s" % addr)
     except Exception:
         pass
