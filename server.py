@@ -22,6 +22,16 @@ import core
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 INDEX = os.path.join(BASE, "index.html")
+STATIC = {
+    "/favicon.ico": ("favicon.ico", "image/x-icon"),
+    "/icon-16.png": ("icon-16.png", "image/png"),
+    "/icon-32.png": ("icon-32.png", "image/png"),
+    "/icon-48.png": ("icon-48.png", "image/png"),
+    "/icon-192.png": ("icon-192.png", "image/png"),
+    "/icon-512.png": ("icon-512.png", "image/png"),
+    "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+}
 MAX_BODY = 100000
 RATE_LIMIT = 40
 RATE_WINDOW = 60.0
@@ -490,10 +500,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self._json(200, {"ok": True, "service": "dantatool-web"})
             return
-        if path == "/favicon.ico":
-            self._send(204, b"")
+        asset = STATIC.get(path)
+        if asset:
+            self._static(asset[0], asset[1])
             return
         self._json(404, {"ok": False, "error": "not found"})
+
+    def _static(self, name, content_type):
+        try:
+            with open(os.path.join(BASE, name), "rb") as f:
+                body = f.read()
+        except Exception:
+            self._json(404, {"ok": False, "error": "not found"})
+            return
+        self._send(200, body, content_type)
 
     def do_POST(self):
         forwarded_header = self.headers.get("X-Forwarded-For", "")
