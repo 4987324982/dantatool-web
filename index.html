@@ -157,6 +157,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .noscript{max-width:640px;margin:80px auto;padding:20px;border:1px solid var(--border);border-left:3px solid var(--red);
   border-radius:10px;background:var(--card);color:var(--muted);font:14px/1.6 var(--sans)}
 .noscript b{color:var(--white)}
+.mapwrap{position:relative;width:100%;max-width:520px;height:500px;background:#08060f;
+  border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.mapcard{max-width:580px;margin-left:auto;margin-right:auto}
+.mapscale{position:absolute;left:0;top:0;width:500px;height:500px;transform-origin:top left}
+.mapscale iframe{width:100%;height:100%;border:0;display:block;background:#08060f}
+.mapseg{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.mapseg button.on{background:var(--cyan);color:#06060e}
+.mapopt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.mapopt select{padding:6px 8px;font-size:12px}
+.mapmeta{display:flex;align-items:center;gap:8px;margin-top:9px;color:var(--muted);font-size:11px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);
+  animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+a.ghostlink{display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:6px;
+  padding:8px 13px;color:var(--cyan);text-decoration:none;font:600 12px var(--sans)}
+a.ghostlink:hover{background:#1d1733;color:var(--white)}
 @media print{
   body{background:#fff;color:#000}
   .side,.qpanel,#toast,.progress,button,.outbar,.searchline,.hero .row{display:none!important}
@@ -178,6 +194,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     <div class="quick" id="quickWrap"><input id="quick" placeholder="Поиск: телефон, IP, домен…" autocomplete="off" spellcheck="false" aria-controls="qpanel" aria-expanded="false" title="Поиск по сайту · клавиша /"><button id="quickGo" title="Найти">→</button></div>
     <nav class="nav" id="nav" aria-label="Разделы сайта">
       <button data-tab="dashboard"><span class="ic">▦</span>Дашборд</button>
+    <button data-tab="threatmap"><span class="ic">◉</span>Карта угроз</button>
       <button data-tab="phone"><span class="ic">☎</span>Телефон</button>
       <button data-tab="contacts"><span class="ic">✉</span>Контакты</button>
       <button data-tab="ip"><span class="ic">◎</span>IP-адрес</button>
@@ -207,6 +224,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 "use strict";
 const TABS = {
   dashboard:["Дашборд","обзор, быстрый старт и состояние сервиса"],
+  threatmap:["Карта угроз","живая карта кибератак (Kaspersky, Radware)"],
   phone:["Телефон","страна, оператор, регион для городского кода, тип и формат"],
   contacts:["Контакты","международные телефоны и e-mail: синтаксис, MX, провайдер"],
   ip:["IP-адрес","гео, ISP/ASN, PTR, WHOIS, риск VPN и пакет адресов"],
@@ -225,6 +243,18 @@ const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const view = $("#view");
 let current = "dashboard";
+let mapTimer = null;
+let mapSrcId = "kaspersky";
+let mapLoaded = false;
+const MAP_SOURCES = [
+  {id:"kaspersky", name:"Kaspersky", note:"Kaspersky Cyberthreat Live Map",
+   site:"https://cybermap.kaspersky.com/ru/",
+   url:"https://cybermap.kaspersky.com/ru/widget/dynamic/dark", w:500, h:500},
+  {id:"radware", name:"Radware", note:"Radware Live Threat Map",
+   site:"https://livethreatmap.radware.com/",
+   url:"https://livethreatmap.radware.com/", w:1000, h:620}
+];
+function mapSourceById(id){return MAP_SOURCES.find(s=>s.id===id)||MAP_SOURCES[0];}
 let pending = null;
 let reqCount = 0;
 let phoneRows = [], contactRows = [], ipRows = [], batchHashRows = [];
@@ -376,6 +406,7 @@ function render(){
   $("#title").textContent=title;$("#subtitle").textContent=sub;
   $$("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===current));
   if(current==="dashboard")view.innerHTML=dashboardHTML();
+  if(current==="threatmap")view.innerHTML=threatmapHTML();
   if(current==="phone")view.innerHTML=phoneHTML();
   if(current==="contacts")view.innerHTML=contactsHTML();
   if(current==="ip")view.innerHTML=ipHTML();
@@ -445,6 +476,28 @@ function dashboardHTML(){
   </div>
   <div class="card"><h2>ЧЕСТНО О ГРАНИЦАХ</h2>
     <p class="note">Сайт выполняет сетевые проверки со своего сервера. Ваши <b>ipconfig</b>, MAC-адреса, слушающие порты и хосты в домашней подсети видны только в .exe на вашем ПК. IP по номеру телефона не определяется — это технически невозможно без данных оператора. Аудит чужого сайта запускайте только с разрешения владельца.</p>
+  </div>`;
+}
+
+function threatmapHTML(){
+  return `
+  <div class="card mapcard"><h2>ЖИВАЯ КАРТА КИБЕРАТАК</h2>
+    <p class="note">Карта включается сама и идёт непрерывно: виджет вендора перерисовывает картину каждую секунду, счётчик показывает, сколько секунд работает поток. Если источник не ответил, сайт переключится на второй автоматически. Выбор источника запоминается.</p>
+    <div class="mapseg" id="mapSources"><button data-map="kaspersky" class="on">Kaspersky</button><button data-map="radware">Radware</button></div>
+    <div class="mapwrap" id="mapWrap"><div class="mapscale" id="mapScale"><iframe id="threatFrame" title="Живая карта кибератак" loading="lazy" allowfullscreen referrerpolicy="no-referrer"></iframe></div></div>
+    <div class="mapmeta"><span class="live-dot"></span> LIVE · <span id="mapClock">0</span> с · <span id="mapState">включаю…</span></div>
+    <div class="mapmeta" style="margin-top:6px">Источник: <b id="mapNote">Kaspersky Cyberthreat Live Map</b></div>
+    <div class="row" style="margin-top:10px">
+      <button id="mapReload">Перезагрузить</button>
+      <label class="mapopt">Автообновление
+        <select id="mapAuto"><option value="0">поток, каждую секунду</option><option value="30">каждые 30 с</option><option value="60">каждую минуту</option></select>
+      </label>
+      <a class="ghostlink" id="mapLink" href="https://cybermap.kaspersky.com/ru/" target="_blank" rel="noopener noreferrer">Открыть источник</a>
+    </div>
+  </div>
+  <div class="card mapcard"><h2>О КАРТЕ</h2>
+    <p class="note">Карта показывает обнаружения вендора в реальном времени: источники, цели и типы угроз. Это глобальная статистика Kaspersky или Radware, а не проверка вашего сайта или сервера.</p>
+    <p class="note">Виджеты сторонние: они могут устанавливать cookies вендора и загружать ресурсы с их доменов. Сайт не снимает с них блокировки и не проксирует трафик. Если карта не отображается, откройте источник по ссылке — это не влияет на остальные проверки.</p>
   </div>`;
 }
 
@@ -808,6 +861,7 @@ function aboutHTML(){
 
 /* ------------------------------ bind ------------------------------ */
 function bind(){
+  if(current!=="threatmap"&&mapTimer){clearInterval(mapTimer);mapTimer=null;}
   $$("[data-go]").forEach(b=>b.onclick=()=>navigate(b.dataset.go));
   if(current==="dashboard"){
     api("/api/myip",{}).then(j=>{setText("dashIp",j.text);}).catch(()=>setText("dashIp","нет сети"));
@@ -822,6 +876,7 @@ function bind(){
     bindDashboardSearch();
   }
   if(current==="phone")bindPhone();
+  if(current==="threatmap")bindThreatmap();
   if(current==="contacts")bindContacts();
   if(current==="ip")bindIp();
   if(current==="domain")bindDomain();
@@ -836,6 +891,76 @@ function bind(){
   if(current==="text")bindText();
   if(current==="history")bindHistory();
   if(current==="settings")bindSettings();
+}
+
+function fitThreatMap(){
+  const wrap=$("#mapWrap"),scale=$("#mapScale");
+  if(!wrap||!scale)return;
+  const bw=Number(scale.dataset.w)||500, bh=Number(scale.dataset.h)||500;
+  const s=Math.min(1,wrap.clientWidth/bw);
+  scale.style.transform="scale("+s+")";
+  wrap.style.height=Math.round(bh*s)+"px";
+}
+function mountMap(id){
+  const src=mapSourceById(id),wrap=$("#mapWrap"),scale=$("#mapScale"),frame=$("#threatFrame");
+  if(!frame||!scale)return;
+  mapSrcId=src.id;
+  try{localStorage.setItem("dantatool_map_src",src.id);}catch(e){}
+  scale.dataset.w=src.w;scale.dataset.h=src.h;
+  scale.style.width=src.w+"px";scale.style.height=src.h+"px";
+  const link=$("#mapLink");if(link)link.href=src.site;
+  const note=$("#mapNote");if(note)note.textContent=src.note;
+  $$("#mapSources button").forEach(b=>b.classList.toggle("on",b.dataset.map===src.id));
+  mapLoaded=false;
+  const st=$("#mapState");if(st)st.textContent="загружаю…";
+  frame.src=src.url+(src.url.includes("?")?"&":"?")+"t="+Date.now();
+  if(wrap)fitThreatMap();
+}
+function bindThreatmap(){
+  if(mapTimer){clearInterval(mapTimer);mapTimer=null;}
+  const frame=$("#threatFrame"),clock=$("#mapClock"),state=$("#mapState"),autoSel=$("#mapAuto");
+  if(!frame)return;
+  let sec=0,tries=0,auto=Number(autoSel?autoSel.value:0)||0;
+  frame.onload=()=>{mapLoaded=true;if(state)state.textContent="поток идёт";};
+  const start=id=>{
+    mountMap(id);
+    sec=0;if(clock)clock.textContent="0";
+    fitThreatMap();
+  };
+  let saved="kaspersky";
+  try{saved=localStorage.getItem("dantatool_map_src")||"kaspersky";}catch(e){}
+  start(saved);
+  $$("#mapSources button").forEach(b=>{
+    b.onclick=()=>{tries=0;start(b.dataset.map);toast("Источник: "+mapSourceById(b.dataset.map).name);};
+  });
+  if(autoSel)autoSel.onchange=()=>{
+    auto=Number(autoSel.value)||0;
+    sec=0;if(clock)clock.textContent="0";
+    toast(auto?"Перезагрузка каждые "+auto+" с":"Поток вендора без перезагрузки");
+  };
+  const rb=$("#mapReload");
+  if(rb)rb.onclick=()=>{tries=0;start(mapSrcId);toast("Карта перезагружена");};
+  mapTimer=setInterval(()=>{
+    sec++;
+    if(clock)clock.textContent=String(sec);
+    if(!mapLoaded&&sec>=8){
+      if(tries<MAP_SOURCES.length-1){
+        tries++;
+        const i=MAP_SOURCES.findIndex(s=>s.id===mapSrcId);
+        const next=MAP_SOURCES[(i+1)%MAP_SOURCES.length];
+        if(state)state.textContent="источник молчит — переключаю на "+next.name;
+        start(next.id);
+        return;
+      }
+      if(state)state.textContent="карта не ответила — откройте источник по ссылке";
+      return;
+    }
+    if(mapLoaded&&auto>0&&sec%auto===0){
+      frame.src=frame.src.replace(/t=\d+/,"t="+Date.now());
+      mapLoaded=false;
+      if(state)state.textContent="обновляю…";
+    }
+  },1000);
 }
 
 function bindPhone(){
@@ -1583,7 +1708,8 @@ function openTab(tab,opts){
     pending={value:String(opts.value),auto:!!opts.auto,input:opts.input||"q",
       btn:opts.btn!==undefined?opts.btn:(opts.auto?"#go":null)};
   }else{pending=null;syncQueryURL("");}
-  render();
+window.addEventListener("resize",()=>{if(document.getElementById("mapScale"))fitThreatMap();});
+render();
   if(window.innerWidth<820&&!(opts.value!=null&&opts.auto===false))window.scrollTo({top:0,behavior:"smooth"});
 }
 function navigate(tab,value,auto){openTab(tab,{value,auto});}
@@ -1893,7 +2019,7 @@ function bindDashboardSearch(){
 document.addEventListener("keydown",e=>{
   if(!e.altKey)return;
   const n=parseInt(e.key,10);
-  const order=["dashboard","phone","contacts","ip","domain","security","owner","network","files","password","text","history","settings","about"];
+  const order=["dashboard","threatmap","phone","contacts","ip","domain","security","owner","network","files","password","text","history","settings","about"];
   if(n>=1&&n<=9){e.preventDefault();navigate(order[n-1]);}
   if(e.key==="0"){e.preventDefault();navigate("settings");}
 });
