@@ -41,8 +41,27 @@ STATIC = {
     "/fonts/PTM55FT.ttf": ("fonts/PTM55FT.ttf", "font/ttf"),
 }
 MAX_BODY = 100000
+CSP = ("default-src 'self'; "
+       "script-src 'self' 'unsafe-inline'; "
+       "style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; "
+       "font-src 'self' data:; "
+       "connect-src 'self' https://api.pwnedpasswords.com; "
+       "frame-src https://cybermap.kaspersky.com https://livethreatmap.radware.com; "
+       "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 RATE_LIMIT = 40
 RATE_WINDOW = 60.0
+RATE_IPS_MAX = 20000
+
+HEAVY_PATHS = frozenset((
+    "/api/dns", "/api/whois", "/api/http", "/api/tls", "/api/subdomains",
+    "/api/mail", "/api/prop", "/api/tech", "/api/site-audit", "/api/site-files",
+    "/api/owner", "/api/security", "/api/ports", "/api/ping", "/api/traceroute",
+    "/api/email", "/api/contact-batch", "/api/local-config", "/api/local-ports",
+))
+HEAVY_SLOTS = 8
+HEAVY_LIMIT = 25
+HEAVY_WINDOW = 60.0
 
 LOGIN = os.path.join(BASE, "login.html")
 ACCESS_FILE = os.path.join(BASE, "access_codes.txt")
@@ -82,6 +101,10 @@ def _normalize_code(raw):
 def _login_allowed(ip):
     now = time.time()
     with _login_lock:
+        if len(_login_fails) > RATE_IPS_MAX:
+            _login_fails.clear()
+        for key in [k for k, q in _login_fails.items() if not q or now - q[-1] > LOGIN_WINDOW]:
+            _login_fails.pop(key, None)
         dq = _login_fails[ip]
         while dq and now - dq[0] > LOGIN_WINDOW:
             dq.popleft()
@@ -166,15 +189,43 @@ core.requests = SafeRequests(_real_requests)
 
 _RATE = defaultdict(deque)
 _RATE_LOCK = threading.Lock()
+_RATE_SWEEP = [0.0]
+_HEAVY = defaultdict(deque)
+_SLOTS = threading.BoundedSemaphore(HEAVY_SLOTS)
+
+
+def _sweep(now):
+    for store, window in ((_RATE, RATE_WINDOW), (_HEAVY, HEAVY_WINDOW)):
+        if len(store) > RATE_IPS_MAX:
+            store.clear()
+            continue
+        stale = [k for k, q in store.items() if not q or now - q[-1] > window]
+        for k in stale:
+            store.pop(k, None)
 
 
 def rate_ok(ip):
     now = time.time()
     with _RATE_LOCK:
+        if now - _RATE_SWEEP[0] > 60:
+            _RATE_SWEEP[0] = now
+            _sweep(now)
         q = _RATE[ip]
         while q and now - q[0] > RATE_WINDOW:
             q.popleft()
         if len(q) >= RATE_LIMIT:
+            return False
+        q.append(now)
+        return True
+
+
+def heavy_ok(ip):
+    now = time.time()
+    with _RATE_LOCK:
+        q = _HEAVY[ip]
+        while q and now - q[0] > HEAVY_WINDOW:
+            q.popleft()
+        if len(q) >= HEAVY_LIMIT:
             return False
         q.append(now)
         return True
@@ -583,6 +634,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", CSP)
         for key, value in (extra_headers or []):
             self.send_header(key, value)
         self.end_headers()
@@ -636,7 +688,8 @@ class Handler(BaseHTTPRequestHandler):
         ip = self._client_ip()
         if not _login_allowed(ip):
             self._json(429, {"ok": False,
-                             "error": "Слишком много попыток. Подождите 10 минут."})
+                             "error": "Слишком много попыток. Подождите 10 минут."},
+                       extra_headers=[("Retry-After", "600")])
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -666,6 +719,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/robots.txt":
+            self._send(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
+            return
         if path == "/login":
             if self._authed():
                 self._redirect("/")
@@ -711,7 +767,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._json(404, {"ok": False, "error": "not found"})
             return
-        self._send(200, body, content_type)
+        self._send(200, body, content_type,
+                   extra_headers=[("Cache-Control", "public, max-age=3600")])
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -726,7 +783,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         client = self._client_ip()
         if not rate_ok(client):
-            self._json(429, {"ok": False, "error": "Слишком много запросов, подождите минуту."})
+            self._json(429, {"ok": False, "error": "Слишком много запросов, подождите минуту."},
+                       extra_headers=[("Retry-After", "60")])
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -743,6 +801,18 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": "Ожидается JSON-объект."})
             return
         data["_client_ip"] = self._client_ip()
+        heavy = path in HEAVY_PATHS
+        if heavy:
+            if not heavy_ok(client):
+                self._json(429, {"ok": False,
+                                 "error": "Слишком много тяжёлых проверок за минуту. Подождите."},
+                           extra_headers=[("Retry-After", "60")])
+                return
+            if not _SLOTS.acquire(blocking=False):
+                self._json(503, {"ok": False,
+                                 "error": "Сервер занят проверками, повторите через пару секунд."},
+                           extra_headers=[("Retry-After", "5")])
+                return
         try:
             result = handle_api(path, data)
         except KeyError:
@@ -754,6 +824,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             self._json(502, {"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
             return
+        finally:
+            if heavy:
+                _SLOTS.release()
         if isinstance(result, str) and "ValueError" in result and (
                 "Не удалось открыть" in result or "Ошибка запроса" in result):
             self._json(400, {"ok": False,
