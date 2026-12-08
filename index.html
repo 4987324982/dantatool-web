@@ -515,7 +515,7 @@ function domainHTML(){
     ${outBlock("out","dantatool-domain.txt")}
   </div>
   <div class="card"><h2>ЧТО ВХОДИТ В «ВСЁ»</h2>
-    <p class="note">DNS, WHOIS, HTTP-заголовки, TLS и аудит сайта выполняются параллельно. Поддомены идут через публичные CT-логи crt.sh; у больших доменов это может занять до 30 секунд.</p>
+    <p class="note">DNS, WHOIS, HTTP-заголовки, TLS, аудит сайта, SPF/DMARC и технологии выполняются параллельно. Поддомены идут через публичные CT-логи crt.sh; у больших доменов это может занять до 30 секунд.</p>
   </div>`;
 }
 
@@ -666,7 +666,7 @@ function textHTML(){
       <button data-op="hex_e">TEXT → HEX</button><button data-op="hex_d">HEX → TEXT</button>
       <button data-op="b64_e">→ BASE64</button><button data-op="b64_d">BASE64 →</button>
       <button data-op="url_e">URL ENCODE</button><button data-op="url_d">URL DECODE</button>
-      <button data-op="json">JSON</button><button data-op="json_min">JSON MIN</button><button data-op="jwt">JWT</button>
+      <button data-op="json">JSON</button><button data-op="json_min">JSON MIN</button><button data-op="json_csv">JSON → CSV</button><button data-op="jwt">JWT</button>
       <button data-op="sha">SHA-256</button><button data-op="ts">UNIX ↔ ДАТА</button>
       <button data-op="uuid">UUID v4</button><button data-op="url">URL → ПОЛЯ</button>
       <button data-op="html_e">ТЕКСТ → HTML</button><button data-op="html_d">HTML → ТЕКСТ</button>
@@ -683,8 +683,17 @@ function textHTML(){
       <button data-op="uni_e">UNICODE ESCAPE</button><button data-op="uni_d">UNESCAPE</button>
     </div>
   </div>
+  <div class="card"><h2>СРАВНИТЬ ТЕКСТ</h2>
+    <p class="note">Построчное сравнение двух текстов. Строки с «−» есть только в A, с «+» — только в B, «=» — совпадают. До 1500 строк, всё локально.</p>
+    <div class="grid">
+      <textarea id="diffA" placeholder="Текст A"></textarea>
+      <textarea id="diffB" placeholder="Текст B"></textarea>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="diffGo">Сравнить</button></div>
+    ${outBlock("diffout","dantatool-diff.txt")}
+  </div>
   <div class="card"><h2>ПОДСКАЗКА</h2>
-    <p class="note">JWT только декодируется, подпись не проверяется. HTML → текст выполняется через DOM и не исполняет скрипты. SHA-256 считается по UTF-8. Base64URL — без padding; сущности, статистика и Unicode работают локально.</p>
+    <p class="note">JWT только декодируется, подпись не проверяется. HTML → текст выполняется через DOM и не исполняет скрипты. SHA-256 считается по UTF-8. Base64URL — без padding; JSON можно минифицировать и превратить в CSV; сущности, статистика, Unicode и построчный diff работают локально.</p>
   </div>`;
 }
 
@@ -712,7 +721,8 @@ function settingsHTML(){
     <label class="chk" style="margin-top:8px"><input type="checkbox" id="setOnline" ${settings.online?"checked":""}> онлайн-гео по умолчанию в разделе IP</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="setMx" ${settings.mx?"checked":""}> проверять MX при валидации e-mail</label>
     <div class="row" style="margin-top:10px"><button class="primary" id="saveSettings">Сохранить</button>
-      <button id="resetSettings">Сбросить</button></div>
+      <button id="resetSettings">Сбросить</button>
+      <button id="clearSearches">Очистить историю поиска</button></div>
   </div>
   <div class="card"><h2>СЕССИЯ</h2>
     <p class="note">Доступ открыт по коду. Выход завершит сессию в этом браузере, код останется действительным для повторного входа.</p>
@@ -851,7 +861,8 @@ function bindDomain(){
     const host=q();if(!host)return toast("Введите домен",false);
     const btn=e.target;btn.disabled=true;btn.textContent="Собираю…";setText("out","Запрос "+host+"…");startProgress();
     const tasks=[["DNS",("/api/dns"),{domain:host,mode:"all"}],["WHOIS","/api/whois",{domain:host}],
-      ["HTTP","/api/http",{url:"https://"+host}],["TLS","/api/tls",{host}],["АУДИТ САЙТА","/api/site-audit",{host}]];
+      ["HTTP","/api/http",{url:"https://"+host}],["TLS","/api/tls",{host}],["АУДИТ САЙТА","/api/site-audit",{host}],
+      ["SPF/DMARC","/api/mail",{domain:host}],["ТЕХНОЛОГИИ","/api/tech",{url:"https://"+host}]];
     const parts=await Promise.all(tasks.map(async([name,path,body])=>{
       try{const j=await api(path,body);return "=== "+name+" ===\n"+j.text;}catch(err){return "=== "+name+" ===\nОшибка: "+err.message;}
     }));
@@ -1018,8 +1029,12 @@ function bindFiles(){
     const btn=e.target;btn.disabled=true;btn.textContent="Считаю…";setText("hout","Считаю хэши…");startProgress();
     try{
       const r=await hashFile(f);
+      let img="";
+      if(/^image\//.test(f.type)){
+        try{const bmp=await createImageBitmap(f);img=`\nИзображение: ${bmp.width}×${bmp.height} px`;bmp.close();}catch(_){}
+      }
       const note=r.info.entropy>7.5?"  (похоже на сжатый/шифрованный)":"";
-      setText("hout",`Файл: ${f.name}\nРазмер: ${r.size} байт (${(r.size/1048576).toFixed(2)} МБ)\nТип: ${r.info.name} (${r.info.mime})\nЭнтропия: ${r.info.entropy.toFixed(2)} бит/байт${note}\n\nMD5     ${r.md5}\nSHA-1   ${r.sha1}\nSHA-224 ${r.sha224}\nSHA-256 ${r.sha256}\nSHA-384 ${r.sha384}\nSHA-512 ${r.sha512}`);
+      setText("hout",`Файл: ${f.name}\nРазмер: ${r.size} байт (${(r.size/1048576).toFixed(2)} МБ)\nТип: ${r.info.name} (${r.info.mime})${img}\nЭнтропия: ${r.info.entropy.toFixed(2)} бит/байт${note}\n\nMD5     ${r.md5}\nSHA-1   ${r.sha1}\nSHA-224 ${r.sha224}\nSHA-256 ${r.sha256}\nSHA-384 ${r.sha384}\nSHA-512 ${r.sha512}`);
       log("Файл",f.name);toast("Хэши готовы");
     }catch(err){setText("hout","Ошибка: "+err.message);toast(err.message,false);}
     finally{btn.disabled=false;btn.textContent="Считать хэши";stopProgress();}
@@ -1285,11 +1300,50 @@ function bindPassword(){
 }
 
 /* ------------------------------ text ------------------------------ */
+function diffLines(a,b){
+  const n=a.length,m=b.length;
+  const dp=Array.from({length:n+1},()=>new Uint32Array(m+1));
+  for(let i=n-1;i>=0;i--){
+    for(let j=m-1;j>=0;j--){
+      dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+    }
+  }
+  const out=[];let i=0,j=0;
+  while(i<n&&j<m){
+    if(a[i]===b[j]){out.push([0,a[i],i+1,j+1]);i++;j++;}
+    else if(dp[i+1][j]>=dp[i][j+1]){out.push([-1,a[i],i+1,0]);i++;}
+    else {out.push([1,b[j],0,j+1]);j++;}
+  }
+  while(i<n){out.push([-1,a[i],i+1,0]);i++;}
+  while(j<m){out.push([1,b[j],0,j+1]);j++;}
+  return out;
+}
 function bindText(){
   $$("[data-op]").forEach(b=>b.onclick=async()=>{
     try{setText("out",await textOp(b.dataset.op,$("#tx").value));}
     catch(err){setText("out","Ошибка: "+err.message);}
   });
+  const dg=$("#diffGo");
+  if(dg)dg.onclick=()=>{
+    const cap=1500;
+    let a=$("#diffA").value.replace(/\r\n?/g,"\n").split("\n");
+    let b=$("#diffB").value.replace(/\r\n?/g,"\n").split("\n");
+    let note="";
+    if(a.length>cap){a=a.slice(0,cap);note+="\nA обрезан до 1500 строк.";}
+    if(b.length>cap){b=b.slice(0,cap);note+="\nB обрезан до 1500 строк.";}
+    const ops=diffLines(a,b);
+    let add=0,del=0,same=0;
+    const lines=[`Строк A: ${a.length} · строк B: ${b.length}`,""];
+    for(const [kind,text,ai,bi] of ops){
+      if(kind===0){same++;lines.push(`= [A${ai}=B${bi}] ${text}`);}
+      else if(kind<0){del++;lines.push(`- [A${ai}] ${text}`);}
+      else {add++;lines.push(`+ [B${bi}] ${text}`);}
+    }
+    lines.splice(1,0,`Добавлено: ${add} · удалено: ${del} · совпало: ${same}`);
+    setText("diffout",lines.join("\n")+note);
+    log("Текст","сравнение: +"+add+" / -"+del,add===0&&del===0);
+    toast(add===0&&del===0?"Тексты совпадают":"Готово");
+  };
 }
 function b64e(s){let bin="";utf8(s).forEach(b=>bin+=String.fromCharCode(b));return btoa(bin);}
 function b64d(s){const bin=atob(s.trim());return fromUtf8(Uint8Array.from(bin,c=>c.charCodeAt(0)));}
@@ -1302,6 +1356,15 @@ async function textOp(op,src){
   if(op==="url_d")return decodeURIComponent(src);
   if(op==="json")return JSON.stringify(JSON.parse(src),null,2);
   if(op==="json_min")return JSON.stringify(JSON.parse(src));
+  if(op==="json_csv"){
+    const data=JSON.parse(src);
+    const rows=Array.isArray(data)?data:[data];
+    if(!rows.length)return "";
+    if(!rows.every(x=>x&&typeof x==="object"&&!Array.isArray(x)))throw new Error("нужен JSON-объект или массив объектов");
+    const keys=[...new Set(rows.flatMap(o=>Object.keys(o)))];
+    const cell=v=>'"'+String(v==null?"":typeof v==="object"?JSON.stringify(v):v).replace(/"/g,'""')+'"';
+    return [keys.map(cell).join(";"),...rows.map(o=>keys.map(k=>cell(o[k])).join(";"))].join("\r\n");
+  }
   if(op==="sha")return "SHA-256: "+await sha("SHA-256",utf8(src));
   if(op==="jwt"){
     const p=src.trim().split(".");
@@ -1401,6 +1464,8 @@ function bindSettings(){
     storeSet("settings",settings);$("#timeout").value=t;toast("Настройки сохранены");log("Настройки","таймаут "+t+" с");
   };
   $("#resetSettings").onclick=()=>{settings={timeout:10,online:true,mx:true};storeSet("settings",settings);render();toast("Сброшено");};
+  const cs=$("#clearSearches");
+  if(cs)cs.onclick=()=>{searches=[];storeSet("searches",searches);toast("История поиска очищена");};
   const lo=$("#logoutBtn");
   if(lo)lo.onclick=()=>doLogout(lo);
 }
