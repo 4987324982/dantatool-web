@@ -388,6 +388,11 @@ function dashboardHTML(){
     <div class="stat"><b>ЗАПИСЕЙ В ИСТОРИИ</b><span>${history.length}</span></div>
     <div class="stat"><b>СЕРВЕР ПРОВЕРОК</b><span id="dashSrv">…</span></div>
   </div>
+  <div class="card"><h2>НЕДАВНИЕ ЗАПРОСЫ</h2>
+    ${searches.length
+      ? `<div class="row" id="recentSearches">${searches.slice(0,8).map(s=>`<button class="small" data-recent="${esc(s)}">${esc(s)}</button>`).join("")}</div>`
+      : `<p class="note">Пока пусто — начните с поиска выше.</p>`}
+  </div>
   <div class="card"><h2>БЫСТРЫЙ СТАРТ</h2>
     <div class="kv">
       <b>Телефон</b><span>оператор по коду, город для городского номера, формат и пакетная проверка</span>
@@ -609,7 +614,7 @@ function filesHTML(){
     ${outBlock("thout","dantatool-text-hash.txt")}
   </div>
   <div class="card"><h2>ПАКЕТ ФАЙЛОВ</h2>
-    <p class="note">До 200 файлов. Для каждого считаются MD5, SHA-1, SHA-256 и SHA-512; результат можно выгрузить в CSV.</p>
+    <p class="note">До 200 файлов. Для каждого считаются MD5, SHA-1, SHA-224, SHA-256, SHA-384 и SHA-512; результат можно выгрузить в CSV.</p>
     <label class="filelabel">Выбрать файлы<input type="file" id="bfiles" multiple></label>
     <div class="row" style="margin-top:8px"><button class="primary" id="batchGo">Считать хэши</button>
       <button id="batchCsv" disabled>Экспорт CSV</button></div>
@@ -668,8 +673,18 @@ function textHTML(){
     </div>
     ${outBlock("out","dantatool-text.txt")}
   </div>
+  <div class="card"><h2>ДОПОЛНИТЕЛЬНО</h2>
+    <div class="row">
+      <button data-op="b64url_e">→ BASE64URL</button><button data-op="b64url_d">BASE64URL →</button>
+      <button data-op="ent_e">ТЕКСТ → СУЩНОСТИ</button><button data-op="ent_d">СУЩНОСТИ → ТЕКСТ</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button data-op="stats">СТАТИСТИКА ТЕКСТА</button><button data-op="rot13">ROT13</button>
+      <button data-op="uni_e">UNICODE ESCAPE</button><button data-op="uni_d">UNESCAPE</button>
+    </div>
+  </div>
   <div class="card"><h2>ПОДСКАЗКА</h2>
-    <p class="note">JWT только декодируется, подпись не проверяется. HTML → текст выполняется через DOM и не исполняет скрипты. SHA-256 считается по UTF-8.</p>
+    <p class="note">JWT только декодируется, подпись не проверяется. HTML → текст выполняется через DOM и не исполняет скрипты. SHA-256 считается по UTF-8. Base64URL — без padding; сущности, статистика и Unicode работают локально.</p>
   </div>`;
 }
 
@@ -1046,19 +1061,19 @@ function bindFiles(){
     try{
       for(let i=0;i<files.length;i++){
         const f=files[i];
-        try{const r=await hashFile(f);batchHashRows.push([f.name,r.size,r.md5,r.sha1,r.sha256,r.sha512,""]);}
-        catch(err){batchHashRows.push([f.name,f.size,"","","","",err.message]);}
+        try{const r=await hashFile(f);batchHashRows.push([f.name,r.size,r.md5,r.sha1,r.sha224,r.sha256,r.sha384,r.sha512,""]);}
+        catch(err){batchHashRows.push([f.name,f.size,"","","","","","",err.message]);}
         setText("bhout",`Обработано ${i+1} из ${files.length}: ${f.name}`);
       }
-      const errs=batchHashRows.filter(r=>r[6]).length;
+      const errs=batchHashRows.filter(r=>r[8]).length;
       const lines=["Файлов: "+batchHashRows.length+" · ошибок: "+errs,""];
-      for(const r of batchHashRows)lines.push(r[0].slice(0,44).padEnd(44)+" "+(r[4]||r[6]||"—").slice(0,32));
+      for(const r of batchHashRows)lines.push(r[0].slice(0,44).padEnd(44)+" "+(r[5]||r[8]||"—").slice(0,32));
       lines.push("","Полные хэши — в CSV.");
       setText("bhout",lines.join("\n"));$("#batchCsv").disabled=!batchHashRows.length;
       log("Файлы (пакет)","обработано "+batchHashRows.length);toast("Готово");
     }finally{btn.disabled=false;btn.textContent="Считать хэши";stopProgress();}
   };
-  $("#batchCsv").onclick=()=>download("dantatool-hashes.csv",csvText([["Файл","Размер","MD5","SHA1","SHA256","SHA512","Ошибка"],...batchHashRows]),"text/csv;charset=utf-8");
+  $("#batchCsv").onclick=()=>download("dantatool-hashes.csv",csvText([["Файл","Размер","MD5","SHA1","SHA224","SHA256","SHA384","SHA512","Ошибка"],...batchHashRows]),"text/csv;charset=utf-8");
   $("#cmpGo").onclick=async e=>{
     const a=$("#cmpA").files[0],b=$("#cmpB").files[0];
     if(!a||!b)return toast("Выберите два файла",false);
@@ -1291,7 +1306,17 @@ async function textOp(op,src){
     const p=src.trim().split(".");
     if(p.length<2)throw new Error("не похоже на JWT");
     const dec=s=>JSON.parse(fromUtf8(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0))));
-    return JSON.stringify({header:dec(p[0]),payload:dec(p[1]),signature_present:p.length>2&&!!p[2]},null,2)+"\n\nПодпись не проверяется.";
+    const head=dec(p[0]);
+    const payload=dec(p[1]);
+    const obj=payload&&typeof payload==="object"?payload:{value:payload};
+    const when=t=>new Date(t*1000).toLocaleString("ru-RU");
+    const lines=["Алгоритм: "+(head.alg||"—"),"Тип: "+(head.typ||"—")];
+    if(typeof obj.exp==="number")lines.push("Истекает: "+when(obj.exp)+(obj.exp*1000<Date.now()?" (истёк)":""));
+    if(typeof obj.iat==="number")lines.push("Выпущен: "+when(obj.iat));
+    if(typeof obj.nbf==="number")lines.push("Действителен с: "+when(obj.nbf));
+    if(obj.sub!==undefined)lines.push("Субъект: "+obj.sub);
+    if(obj.iss)lines.push("Издатель: "+obj.iss);
+    return lines.join("\n")+"\n\n"+JSON.stringify({header:head,payload:payload,signature_present:p.length>2&&!!p[2]},null,2)+"\n\nПодпись не проверяется.";
   }
   if(op==="ts"){
     const n=Number(src.replace(",","."));let dt;
@@ -1309,6 +1334,45 @@ async function textOp(op,src){
   }
   if(op==="html_e")return src.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   if(op==="html_d"){const t=document.createElement("textarea");t.innerHTML=src;return t.value;}
+  if(op==="b64url_e")return b64e(src).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  if(op==="b64url_d"){
+    let s=src.trim().replace(/-/g,"+").replace(/_/g,"/");
+    s+="=".repeat((4-s.length%4)%4);
+    return b64d(s);
+  }
+  if(op==="ent_e")return [...src].map(ch=>{
+    const cp=ch.codePointAt(0);
+    return (cp>126||"&<>\"'".includes(ch))?"&#"+cp+";":ch;
+  }).join("");
+  if(op==="ent_d"){
+    const t=document.createElement("textarea");
+    return src.replace(/&(#x?[0-9a-f]+|[a-z][a-z0-9]+);/gi,m=>{t.innerHTML=m;return t.value;});
+  }
+  if(op==="stats"){
+    const chars=[...src].length;
+    const noSpaces=[...src.replace(/\s/g,"")].length;
+    const words=(src.trim().match(/\S+/g)||[]).length;
+    const lines=src?src.split("\n").length:0;
+    const bytes=utf8(src).length;
+    const counts={};
+    for(const ch of src)counts[ch]=(counts[ch]||0)+1;
+    let entropy=0;
+    if(chars)for(const k in counts){const p=counts[k]/chars;entropy-=p*Math.log2(p);}
+    return `Символов: ${chars}\nБез пробелов: ${noSpaces}\nСлов: ${words}\nСтрок: ${lines}\nUTF-8 байт: ${bytes}\nУникальных символов: ${Object.keys(counts).length}\nЭнтропия: ${entropy.toFixed(2)} бит/символ`;
+  }
+  if(op==="rot13")return src.replace(/[a-zA-Z]/g,c=>{
+    const base=c<="Z"?65:97;
+    return String.fromCharCode(base+(c.charCodeAt(0)-base+13)%26);
+  });
+  if(op==="uni_e")return [...src].map(ch=>{
+    const cp=ch.codePointAt(0);
+    if(cp>0xFFFF){
+      const v=cp-0x10000,hi=0xD800+(v>>10),lo=0xDC00+(v&0x3FF);
+      return "\\u"+hi.toString(16).padStart(4,"0")+"\\u"+lo.toString(16).padStart(4,"0");
+    }
+    return "\\u"+cp.toString(16).padStart(4,"0");
+  }).join("");
+  if(op==="uni_d")return src.replace(/\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})/gi,(m,a,b)=>String.fromCodePoint(parseInt(a||b,16)));
   return "?";
 }
 
@@ -1656,6 +1720,8 @@ function bindDashboardSearch(){
   inp.addEventListener("input",update);
   inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go();}});
   btn.onclick=go;
+  const rs=$("#recentSearches");
+  if(rs)rs.onclick=e=>{const b=e.target.closest("[data-recent]");if(b)applyPrimary(b.dataset.recent);};
   update();
 }
 document.addEventListener("keydown",e=>{

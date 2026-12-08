@@ -545,6 +545,11 @@ def http_headers(url, timeout=DEFAULT_TIMEOUT):
         lines = []
         lines.append("URL: %s" % r.url)
         lines.append("HTTP-статус: %d %s" % (r.status_code, r.reason))
+        if r.history:
+            lines.append("Редиректы:")
+            for h in r.history:
+                lines.append("  %d %s -> %s" % (h.status_code, h.url,
+                                                 h.headers.get("Location", "—")))
         lines.append("Кодировка: %s" % r.encoding)
         lines.append("Размер тела: %s Б" % len(r.content))
         lines.append("")
