@@ -173,19 +173,71 @@ def classify_ip(ip_obj):
     return "Публичный"
 
 
+def _geo_ipwho(ip_str, timeout):
+    r = requests.get("https://ipwho.is/%s" % ip_str, timeout=timeout)
+    if r.status_code != 200:
+        return None, "HTTP %s" % r.status_code
+    j = r.json()
+    if not j.get("success"):
+        return None, j.get("message") or "нет данных"
+    return j, None
+
+
+def _geo_freeipapi(ip_str, timeout):
+    r = requests.get("https://freeipapi.com/api/json/%s" % ip_str, timeout=timeout)
+    if r.status_code != 200:
+        return None, "HTTP %s" % r.status_code
+    j = r.json()
+    if not j.get("countryCode"):
+        return None, "нет данных"
+    org = j.get("asnOrganization")
+    return {
+        "city": j.get("cityName"),
+        "region": j.get("regionName"),
+        "country": j.get("countryName"),
+        "country_code": j.get("countryCode"),
+        "continent": j.get("continent"),
+        "latitude": j.get("latitude"),
+        "longitude": j.get("longitude"),
+        "isp": org,
+        "org": org,
+        "connection": {"org": org, "asn": j.get("asn")},
+        "security": {"proxy": bool(j.get("isProxy"))},
+    }, None
+
+
+def _geo_iplocation(ip_str, timeout):
+    r = requests.get("https://api.iplocation.net/?ip=%s" % ip_str, timeout=timeout)
+    if r.status_code != 200:
+        return None, "HTTP %s" % r.status_code
+    j = r.json()
+    if not j.get("country_code2"):
+        return None, "нет данных"
+    return {
+        "country": j.get("country_name"),
+        "country_code": j.get("country_code2"),
+        "isp": j.get("isp"),
+        "org": j.get("isp"),
+    }, None
+
+
 def _online_geo(ip_str, timeout=DEFAULT_TIMEOUT):
     if requests is None:
         return None, "Модуль requests недоступен"
-    try:
-        r = requests.get("https://ipwho.is/%s" % ip_str, timeout=timeout)
-        if r.status_code != 200:
-            return None, "HTTP %s" % r.status_code
-        j = r.json()
-        if not j.get("success"):
-            return None, j.get("message", "нет данных")
-        return j, None
-    except Exception as e:
-        return None, "Сеть недоступна: %s" % type(e).__name__
+    errors = []
+    for name, fn in (("ipwho.is", _geo_ipwho),
+                     ("freeipapi.com", _geo_freeipapi),
+                     ("iplocation.net", _geo_iplocation)):
+        try:
+            data, err = fn(ip_str, timeout)
+        except Exception as e:  # noqa: BLE001
+            data, err = None, "сеть: %s" % type(e).__name__
+        if data:
+            data["_provider"] = name
+            return data, None
+        if err:
+            errors.append("%s: %s" % (name, err))
+    return None, "; ".join(errors) or "нет данных"
 
 
 def _ptr(ip_str, timeout=DEFAULT_TIMEOUT):
@@ -217,7 +269,11 @@ def _risk_from_isp(isp, org, j):
         if any(k in text for k in keys):
             return label
     if j:
-        for field in ("connection", "security", "org", "isp"):
+        sec = j.get("security")
+        if isinstance(sec, dict):
+            if sec.get("proxy") or sec.get("vpn") or sec.get("tor"):
+                return "vpn/proxy"
+        for field in ("connection", "org", "isp"):
             v = str(j.get(field) or "").lower()
             if "proxy" in v or "vpn" in v:
                 return "vpn/proxy"
@@ -245,18 +301,25 @@ def analyze_ip(ip_str, online=True, timeout=DEFAULT_TIMEOUT):
         j, err = _online_geo(ip_str, timeout)
         if j:
             loc = ", ".join(x for x in [j.get("city"), j.get("region"), j.get("country")] if x)
-            s["Гео (онлайн)"] = loc
+            provider = j.get("_provider")
+            s["Гео (онлайн)"] = (loc or "нет данных") + (" · %s" % provider if provider else "")
             s["Страна"] = "%s — %s" % (j.get("country_code") or "—", j.get("country") or "—")
-            s["Континент"] = j.get("continent")
+            if j.get("continent"):
+                s["Континент"] = j.get("continent")
             conn = j.get("connection") or {}
             s["Провайдер (ISP)"] = j.get("isp") or conn.get("org") or "—"
-            s["Организация"] = j.get("org") or "—"
-            s["ASN"] = conn.get("asn") or "—"
-            s["AS-имя"] = conn.get("org") or "—"
+            if j.get("org"):
+                s["Организация"] = j.get("org")
+            if conn.get("asn"):
+                s["ASN"] = conn.get("asn")
+            if conn.get("org"):
+                s["AS-имя"] = conn.get("org")
             tz = (j.get("timezone") or {}).get("id")
             offset = (j.get("timezone") or {}).get("offset")
-            s["Часовой пояс"] = "%s (UTC %s)" % (tz, offset)
-            s["Координаты"] = "%s, %s" % (j.get("latitude"), j.get("longitude"))
+            if tz:
+                s["Часовой пояс"] = "%s (UTC %s)" % (tz, offset) if offset is not None else tz
+            if j.get("latitude") is not None and j.get("longitude") is not None:
+                s["Координаты"] = "%s, %s" % (j.get("latitude"), j.get("longitude"))
             if tz and isinstance(offset, (int, float)):
                 local = time.gmtime(time.time() + offset)
                 s["Местное время"] = "%s (%s)" % (time.strftime("%H:%M", local), tz)
