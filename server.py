@@ -264,7 +264,17 @@ def _lines(data, key="lines", limit=500):
         items = [str(x) for x in raw]
     else:
         items = str(raw).splitlines()
-    return [x.strip() for x in items if x.strip()][:limit]
+    seen = set()
+    out = []
+    for item in items:
+        item = item.strip()
+        if not item or item in seen:
+            continue
+        seen.add(item)
+        out.append(item)
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _decode_console(raw):

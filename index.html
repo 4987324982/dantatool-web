@@ -419,7 +419,7 @@ function phoneHTML(){
     ${outBlock("out","dantatool-phone.txt","Результат появится здесь.")}
   </div>
   <div class="card"><h2>ПАКЕТНАЯ ПРОВЕРКА</h2>
-    <p class="note">Один номер в строке, до 500 строк. Проверка локальная для каждого номера, без звонков.</p>
+    <p class="note">Один номер в строке, до 500 строк. Повторы игнорируются. Проверка локальная для каждого номера, без звонков.</p>
     <textarea id="lines" placeholder="+7 900 123-45-67&#10;8 (916) 123-45-67&#10;+7 800 555-35-35"></textarea>
     <div class="row" style="margin-top:8px">
       <button class="primary" id="batchGo">Проверить список</button>
@@ -459,7 +459,7 @@ function contactsHTML(){
     ${outBlock("out","dantatool-contact.txt")}
   </div>
   <div class="card"><h2>ПАКЕТНАЯ ПРОВЕРКА</h2>
-    <p class="note">До 200 контактов, по одному в строке. Для e-mail проверяются MX и кэшируются по домену.</p>
+    <p class="note">До 200 контактов, по одному в строке. Повторы игнорируются. Для e-mail проверяются MX и кэшируются по домену.</p>
     <textarea id="lines" placeholder="+7 916 123-45-67&#10;user@gmail.com&#10;test@mailinator.com"></textarea>
     <div class="row" style="margin-top:8px">
       <button class="primary" id="batchGo">Проверить список</button>
@@ -483,7 +483,7 @@ function ipHTML(){
     ${outBlock("out","dantatool-ip.txt")}
   </div>
   <div class="card"><h2>ПАКЕТ IP</h2>
-    <p class="note">До 100 адресов: тип, версия, PTR и офлайн-гео. PTR-запросы могут занять несколько секунд.</p>
+    <p class="note">До 100 адресов: тип, версия, PTR и офлайн-гео. Повторы игнорируются. PTR-запросы могут занять несколько секунд.</p>
     <textarea id="lines" placeholder="8.8.8.8&#10;192.168.1.1&#10;2001:4860:4860::8888"></textarea>
     <div class="row" style="margin-top:8px">
       <button class="primary" id="batchGo">Проверить список</button>
@@ -666,7 +666,7 @@ function textHTML(){
       <button data-op="hex_e">TEXT → HEX</button><button data-op="hex_d">HEX → TEXT</button>
       <button data-op="b64_e">→ BASE64</button><button data-op="b64_d">BASE64 →</button>
       <button data-op="url_e">URL ENCODE</button><button data-op="url_d">URL DECODE</button>
-      <button data-op="json">JSON</button><button data-op="jwt">JWT</button>
+      <button data-op="json">JSON</button><button data-op="json_min">JSON MIN</button><button data-op="jwt">JWT</button>
       <button data-op="sha">SHA-256</button><button data-op="ts">UNIX ↔ ДАТА</button>
       <button data-op="uuid">UUID v4</button><button data-op="url">URL → ПОЛЯ</button>
       <button data-op="html_e">ТЕКСТ → HTML</button><button data-op="html_d">HTML → ТЕКСТ</button>
@@ -834,10 +834,10 @@ function bindIp(){
 function bindDomain(){
   const q=()=>cleanHost(inputVal("q"));
   const single={dns:["/api/dns",x=>({domain:x,mode:"all"})],whois:["/api/whois",x=>({domain:x})],
-    http:["/api/http",x=>({url:"https://"+x})],tls:["/api/tls",x=>({host:x})],
+    http:["/api/http",()=>({url:asUrl(inputVal("q"))})],tls:["/api/tls",x=>({host:x})],
     audit:["/api/site-audit",x=>({host:x})],files:["/api/site-files",x=>({host:x})],
     subs:["/api/subdomains",x=>({domain:x})],mail:["/api/mail",x=>({domain:x})],
-    prop:["/api/prop",x=>({domain:x})],tech:["/api/tech",x=>({url:"https://"+x})]};
+    prop:["/api/prop",x=>({domain:x})],tech:["/api/tech",()=>({url:asUrl(inputVal("q"))})]};
   $$("[data-act]").forEach(b=>b.onclick=()=>{
     const host=q();if(!host)return toast("Введите домен",false);
     const [path,body]=single[b.dataset.act];
@@ -1301,6 +1301,7 @@ async function textOp(op,src){
   if(op==="url_e")return encodeURIComponent(src);
   if(op==="url_d")return decodeURIComponent(src);
   if(op==="json")return JSON.stringify(JSON.parse(src),null,2);
+  if(op==="json_min")return JSON.stringify(JSON.parse(src));
   if(op==="sha")return "SHA-256: "+await sha("SHA-256",utf8(src));
   if(op==="jwt"){
     const p=src.trim().split(".");
@@ -1476,10 +1477,11 @@ function detectQuery(raw){
   if(!v)return none;
   if(/^https?:\/\/\S+$/i.test(v)){
     const host=cleanHost(v)||v;
-    return {kind:"url",label:"URL",hint:"аудит, владелец, файлы сайта",value:v,actions:[
+    return {kind:"url",label:"URL",hint:"аудит, редиректы, владелец, файлы",value:v,actions:[
       qItem("⛨","Аудит URL","HTTPS, HSTS, CSP, cookies, методы",()=>openTab("security",{value:v,auto:true})),
       qItem("⌖","Владелец и сервер",host,()=>openTab("owner",{value:v,auto:true})),
       qItem("⌘","Домен и DNS",host,()=>openTab("domain",{value:host,auto:true})),
+      qItem("⌘","HTTP и редиректы","статус, цепочка, заголовки",()=>openTab("domain",{value:v,btn:'[data-act="http"]',auto:true})),
       qItem("▤","Файлы сайта","robots, sitemap, security.txt",()=>openTab("domain",{value:host,btn:'[data-act="files"]',auto:true}))
     ]};
   }
@@ -1506,10 +1508,11 @@ function detectQuery(raw){
     const candidate=v.split("?")[0].split("#")[0].split("/")[0];
     if(DOMAIN_RE.test(candidate)){
       const host=candidate;
-      return {kind:"url",label:"Сайт",hint:"аудит, владелец, файлы сайта",value:v,actions:[
+      return {kind:"url",label:"Сайт",hint:"аудит, редиректы, владелец, файлы",value:v,actions:[
         qItem("⛨","Аудит URL","HTTPS, HSTS, CSP, cookies, методы",()=>openTab("security",{value:asUrl(v),auto:true})),
         qItem("⌖","Владелец и сервер",host,()=>openTab("owner",{value:asUrl(v),auto:true})),
         qItem("⌘","Домен и DNS",host,()=>openTab("domain",{value:host,auto:true})),
+        qItem("⌘","HTTP и редиректы","статус, цепочка, заголовки",()=>openTab("domain",{value:asUrl(v),btn:'[data-act="http"]',auto:true})),
         qItem("▤","Файлы сайта","robots, sitemap, security.txt",()=>openTab("domain",{value:host,btn:'[data-act="files"]',auto:true}))
       ]};
     }
@@ -1759,6 +1762,16 @@ view.addEventListener("click",e=>{
       esc(el.textContent)+`</pre></body></html>`;
     download(name,html,"text/html;charset=utf-8");
   }
+});
+view.addEventListener("keydown",e=>{
+  if(e.key!=="Enter")return;
+  const t=e.target;
+  if(!t||t.tagName!=="INPUT")return;
+  if(["checkbox","radio","file","button","submit"].includes(t.type))return;
+  const scope=t.closest(".row")||t.closest(".card");
+  if(!scope)return;
+  const btn=scope.querySelector("button.primary")||scope.querySelector("button");
+  if(btn&&!btn.disabled){e.preventDefault();btn.click();}
 });
 
 render();
