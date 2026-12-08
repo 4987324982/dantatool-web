@@ -12,6 +12,7 @@ import os
 import secrets
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections import defaultdict, deque
@@ -65,7 +66,28 @@ HEAVY_WINDOW = 60.0
 
 LOGIN = os.path.join(BASE, "login.html")
 ACCESS_FILE = os.path.join(BASE, "access_codes.txt")
-SESSION_SECRET = (os.environ.get("SESSION_SECRET") or secrets.token_hex(32)).encode("utf-8")
+def _load_session_secret():
+    env = os.environ.get("SESSION_SECRET")
+    if env:
+        return env.encode("utf-8"), "env"
+    path = os.path.join(tempfile.gettempdir(), "dantatool-session.key")
+    try:
+        with open(path, "rb") as f:
+            saved = f.read().strip()
+        if len(saved) >= 32:
+            return saved, "file"
+    except Exception:
+        pass
+    generated = secrets.token_hex(32).encode("ascii")
+    try:
+        with open(path, "wb") as f:
+            f.write(generated)
+        return generated, "file"
+    except Exception:
+        return generated, "temp"
+
+
+SESSION_SECRET, SESSION_SECRET_SOURCE = _load_session_secret()
 SESSION_COOKIE = "dt_session"
 SESSION_TTL = 7 * 24 * 3600
 LOGIN_LIMIT = 10
@@ -752,7 +774,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authed():
                 self._json(401, {"ok": False, "error": "Требуется вход."})
                 return
-            self._json(200, {"ok": True, "service": "dantatool-web"})
+            self._json(200, {"ok": True, "service": "dantatool-web",
+                            "session_secret": SESSION_SECRET_SOURCE})
             return
         asset = STATIC.get(path)
         if asset:
@@ -845,6 +868,8 @@ def main():
     host = os.environ.get("HOST", "127.0.0.1")
     srv = ThreadingHTTPServer((host, port), Handler)
     print("DantaTool Web on http://%s:%d" % (host, port), flush=True)
+    if SESSION_SECRET_SOURCE == "temp":
+        print("WARNING: SESSION_SECRET не задан — сессии не переживут перезапуск.", flush=True)
     srv.serve_forever()
 
 
