@@ -329,6 +329,43 @@ function asUrl(v){
   v=(v||"").trim();
   return /^https?:\/\//i.test(v)?v:"https://"+v;
 }
+function ipToInt(ip){
+  const p=String(ip).split(".");
+  if(p.length!==4||p.some(x=>!/^\d{1,3}$/.test(x)||Number(x)>255))
+    throw new Error("неверный IPv4-адрес");
+  return (((Number(p[0])<<24)|(Number(p[1])<<16)|(Number(p[2])<<8)|Number(p[3]))>>>0);
+}
+function intToIp(n){
+  n=n>>>0;
+  return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join(".");
+}
+function splitCidr(cidr,newPrefix){
+  const m=String(cidr||"").trim().match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/);
+  if(!m)throw new Error("нужен IPv4/CIDR, например 192.168.1.0/24");
+  const value=ipToInt(m[1]);
+  const old=Number(m[2]), p=Number(newPrefix);
+  if(old>32)throw new Error("исходный префикс больше /32");
+  if(!Number.isInteger(p)||p<old||p>32)
+    throw new Error("новый префикс должен быть от /"+old+" до /32");
+  const count=2**(p-old), size=2**(32-p);
+  const mask=p===0?0:((0xFFFFFFFF<<(32-p))>>>0);
+  const base=(value&mask)>>>0;
+  const show=Math.min(count,128);
+  const lines=[
+    "Исходно:  "+m[1]+"/"+old,
+    "Результат: "+intToIp(base)+"/"+p,
+    "Подсетей: "+count
+  ];
+  if(count>show)lines.push("Показаны первые "+show+".");
+  lines.push("");
+  for(let i=0;i<show;i++){
+    const start=(base+i*size)>>>0;
+    const end=(start+size-1)>>>0;
+    lines.push(("#"+(i+1)).padEnd(5)+(intToIp(start)+"/"+p).padEnd(20)+
+      intToIp(start)+" – "+intToIp(end));
+  }
+  return lines.join("\n");
+}
 function hex(buf){return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");}
 function utf8(s){return new TextEncoder().encode(s);}
 function fromUtf8(b){return new TextDecoder("utf-8",{fatal:false}).decode(b);}
@@ -557,6 +594,13 @@ function networkHTML(){
       <button class="primary" id="cidrGo">Рассчитать</button></div>
     ${outBlock("cout","dantatool-subnet.txt")}
   </div>
+  <div class="card"><h2>РАЗБИТЬ ПОДСЕТЬ</h2>
+    <p class="note">IPv4-сеть делится на подсети нового префикса. Показываются первые 128; всё считается локально.</p>
+    <div class="row"><input type="text" id="splitCidr" placeholder="192.168.1.0/24" value="192.168.1.0/24">
+      <input type="number" id="splitPrefix" min="1" max="32" value="26" style="width:80px" aria-label="Новый префикс">
+      <button class="primary" id="splitGo">Разбить</button></div>
+    ${outBlock("splitout","dantatool-subnets.txt")}
+  </div>
   <div class="card"><h2>TCP-ПОРТЫ</h2>
     <p class="note">Проверка доступности портов с сервера. Запускайте только для своих узлов или с разрешения владельца.</p>
     <div class="row"><input type="text" id="phost" placeholder="example.com" value="example.com">
@@ -631,6 +675,12 @@ function filesHTML(){
     <div class="row"><label class="filelabel">Выбрать изображение<input type="file" id="exifFile" accept="image/jpeg,image/*"></label>
       <button class="primary" id="exifGo">Показать EXIF</button></div>
     ${outBlock("exout","dantatool-exif.txt")}
+  </div>
+  <div class="card"><h2>МЕТАДАННЫЕ PDF</h2>
+    <p class="note">Страницы, заголовок, автор, программа и даты создания. PDF читается локально и не загружается на сервер.</p>
+    <div class="row"><label class="filelabel">Выбрать PDF<input type="file" id="pdfFile" accept="application/pdf,.pdf"></label>
+      <button class="primary" id="pdfGo">Показать</button></div>
+    ${outBlock("pdfinfo","dantatool-pdf-info.txt")}
   </div>`;
 }
 
@@ -702,6 +752,9 @@ function historyHTML(){
   <div class="card"><h2>ЖУРНАЛ</h2>
     <p class="note">Последние 500 действий. Хранится в localStorage этого браузера, на сервер не отправляется.</p>
     <div class="row"><input type="text" id="hfilter" placeholder="фильтр по действию или деталям">
+      <select id="hstatus" aria-label="Статус записей">
+        <option value="all">все</option><option value="ok">успешные</option><option value="fail">ошибки</option>
+      </select>
       <button class="small" id="hreset">Сброс</button></div>
     <div class="row" style="margin-top:8px">
       <button class="primary" id="hexport">Экспорт .TXT</button>
@@ -883,6 +936,12 @@ function bindNetwork(){
   $("#localConfig").onclick=e=>run(e.target,"/api/local-config",{},"lout","Сервер","конфигурация сети");
   $("#localPorts").onclick=e=>run(e.target,"/api/local-ports",{},"lout","Сервер","слушающие порты");
   $("#cidrGo").onclick=e=>run(e.target,"/api/cidr",{cidr:inputVal("cidr")},"cout","Подсеть",inputVal("cidr"));
+  $("#splitGo").onclick=()=>{
+    try{
+      setText("splitout",splitCidr(inputVal("splitCidr"),inputVal("splitPrefix")));
+      log("Подсети",inputVal("splitCidr"));toast("Готово");
+    }catch(err){setText("splitout","Ошибка: "+err.message);toast(err.message,false);}
+  };
   const own=$("#own"),pg=$("#portsGo");
   own.onchange=()=>{pg.disabled=!own.checked;};
   pg.onclick=e=>{
@@ -1117,6 +1176,37 @@ function bindFiles(){
       log("Фото",f.name);toast("Готово");
     }catch(err){setText("exout","Ошибка: "+err.message);toast(err.message,false);}
     finally{btn.disabled=false;btn.textContent="Показать EXIF";stopProgress();}
+  };
+  $("#pdfGo").onclick=async e=>{
+    const f=$("#pdfFile").files[0];if(!f)return toast("Выберите PDF",false);
+    const btn=e.target;btn.disabled=true;btn.textContent="Читаю…";setText("pdfinfo","Загружаю PDF-модуль…");startProgress();
+    try{
+      if(!window.DantaExport)throw new Error("модуль PDF не загрузился");
+      const PDFLib=await window.DantaExport.loadPdfLib();
+      const doc=await PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true,updateMetadata:false});
+      const date=v=>v&&!isNaN(v)?new Date(v).toLocaleString("ru-RU"):"—";
+      const lines=[
+        "Файл: "+f.name,
+        "Размер: "+f.size+" байт ("+(f.size/1048576).toFixed(2)+" МБ)",
+        "Страниц: "+doc.getPageCount(),
+        "Заголовок: "+(doc.getTitle()||"—"),
+        "Автор: "+(doc.getAuthor()||"—"),
+        "Тема: "+(doc.getSubject()||"—"),
+        "Ключевые слова: "+(doc.getKeywords()||"—"),
+        "Создан: "+date(doc.getCreationDate()),
+        "Изменён: "+date(doc.getModificationDate()),
+        "Программа: "+(doc.getCreator()||"—"),
+        "Производитель: "+(doc.getProducer()||"—")
+      ];
+      const pages=doc.getPages();
+      if(pages.length){
+        const size=pages[0].getSize();
+        lines.push("Первая страница: "+Math.round(size.width)+"×"+Math.round(size.height)+" pt");
+      }
+      setText("pdfinfo",lines.join("\n"));
+      log("PDF",f.name);toast("Готово");
+    }catch(err){setText("pdfinfo","Ошибка: "+err.message);toast("Не удалось прочитать PDF",false);}
+    finally{btn.disabled=false;btn.textContent="Показать";stopProgress();}
   };
 }
 
@@ -1444,14 +1534,22 @@ async function textOp(op,src){
 function bindHistory(){
   const draw=()=>{
     const q=inputVal("hfilter").toLowerCase();
-    const rows=q?history.filter(r=>r.action.toLowerCase().includes(q)||r.summary.toLowerCase().includes(q)):history;
-    const lines=q?["Фильтр «"+q+"»: показано "+rows.length+" из "+history.length,""]:[];
+    const st=$("#hstatus")?$("#hstatus").value:"all";
+    let rows=history;
+    if(q)rows=rows.filter(r=>r.action.toLowerCase().includes(q)||r.summary.toLowerCase().includes(q));
+    if(st==="ok")rows=rows.filter(r=>r.ok!==false);
+    if(st==="fail")rows=rows.filter(r=>r.ok===false);
+    const notes=[];
+    if(q)notes.push("фильтр «"+q+"»");
+    if(st!=="all")notes.push(st==="ok"?"успешные":"ошибки");
+    const lines=notes.length?[notes.join(" · ")+": показано "+rows.length+" из "+history.length,""]:[];
     for(const r of rows)lines.push("["+r.time+"] "+r.action.padEnd(18)+r.summary);
-    setText("hout",lines.join("\n")||(q?"Ничего не найдено.":"Пока пусто."));
+    setText("hout",lines.join("\n")||(notes.length?"Ничего не найдено.":"Пока пусто."));
   };
   draw();
   $("#hfilter").oninput=draw;
-  $("#hreset").onclick=()=>{$("#hfilter").value="";draw();};
+  const hs=$("#hstatus");if(hs)hs.onchange=draw;
+  $("#hreset").onclick=()=>{$("#hfilter").value="";if(hs)hs.value="all";draw();};
   $("#hexport").onclick=()=>{const text="DantaTool 3.0 — история\n\n"+history.map(r=>"["+r.time+"] "+r.action.padEnd(18)+r.summary).join("\n");download("dantatool-history.txt",text);};
   $("#hexportJson").onclick=()=>download("dantatool-history.json",JSON.stringify(history,null,2),"application/json;charset=utf-8");
   $("#hexportCsv").onclick=()=>download("dantatool-history.csv",csvText([["Время","Действие","Детали","Статус"],...history.map(r=>[r.time,r.action,r.summary,r.ok?"OK":"ошибка"])]),"text/csv;charset=utf-8");

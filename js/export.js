@@ -276,8 +276,14 @@
     return new Blob([zipStore(files)], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
   }
 
+  async function loadPdfLib() {
+    await ensureEngine();
+    return global.PDFLib;
+  }
+
   global.DantaExport = {
     pdf: pdfBlob,
-    docx: docxBlob
+    docx: docxBlob,
+    loadPdfLib: loadPdfLib
   };
 })(window);
