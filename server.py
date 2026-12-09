@@ -218,6 +218,17 @@ def chat_threads():
             item["last_text"] = str(msg.get("text") or "")[:90]
             item["last_role"] = msg.get("role") or ""
     return sorted(threads.values(), key=lambda x: -x["last_ts"])
+
+
+def chat_clear():
+    with _CHAT_LOCK:
+        CHAT_TAIL.clear()
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(CHAT_PATH, "w", encoding="utf-8") as f:
+                f.write("")
+        except Exception:
+            pass
 LOG_MAX_BYTES = 4 * 1024 * 1024
 LOG_KEEP = 20000
 LOG_TAIL = deque(maxlen=800)
@@ -1378,6 +1389,13 @@ class Handler(BaseHTTPRequestHandler):
                 return
             entry = chat_add(ip, "user", text)
             self._json(200, {"ok": True, "ts": entry["ts"]})
+            return
+        if path == "/api/admin/chats/clear":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            chat_clear()
+            self._json(200, {"ok": True, "cleared": True})
             return
         if path == "/api/admin/chat/send":
             if not self._admin_authed():
