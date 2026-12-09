@@ -5,6 +5,7 @@
 Порт: переменная окружения PORT (по умолчанию 8000).
 """
 import ipaddress
+import gzip
 import hashlib
 import hmac
 import json
@@ -63,6 +64,34 @@ HEAVY_PATHS = frozenset((
 HEAVY_SLOTS = 8
 HEAVY_LIMIT = 25
 HEAVY_WINDOW = 60.0
+
+_COMPRESSIBLE = ("text/", "application/json", "application/javascript",
+                 "application/manifest+json", "image/svg+xml")
+_GZ_CACHE = {}
+_GZ_LOCK = threading.Lock()
+
+
+def _gzip_asset(name):
+    full = os.path.join(BASE, name)
+    try:
+        st = os.stat(full)
+    except OSError:
+        return None
+    key = (st.st_mtime, st.st_size)
+    with _GZ_LOCK:
+        hit = _GZ_CACHE.get(name)
+    if hit and hit[0] == key:
+        return hit[1], hit[2], hit[3]
+    try:
+        with open(full, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return None
+    packed = gzip.compress(raw, 6)
+    etag = 'W/"%x-%x"' % (int(st.st_mtime), len(raw))
+    with _GZ_LOCK:
+        _GZ_CACHE[name] = (key, raw, packed, etag)
+    return raw, packed, etag
 
 LOGIN = os.path.join(BASE, "login.html")
 ACCESS_FILE = os.path.join(BASE, "access_codes.txt")
@@ -647,9 +676,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, status, body, content_type="application/json; charset=utf-8", extra_headers=None):
+    def _send(self, status, body, content_type="application/json; charset=utf-8", extra_headers=None, gz=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
+        headers = list(extra_headers or [])
+        if "gzip" in self.headers.get("Accept-Encoding", "").lower():
+            if gz is None and len(body) >= 1400 and content_type.startswith(_COMPRESSIBLE):
+                gz = gzip.compress(body, 6)
+            if gz:
+                body = gz
+                headers.append(("Content-Encoding", "gzip"))
+                headers.append(("Vary", "Accept-Encoding"))
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -657,7 +694,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CSP)
-        for key, value in (extra_headers or []):
+        for key, value in headers:
             self.send_header(key, value)
         self.end_headers()
         try:
@@ -748,27 +785,23 @@ class Handler(BaseHTTPRequestHandler):
             if self._authed():
                 self._redirect("/")
                 return
-            try:
-                with open(LOGIN, "rb") as f:
-                    body = f.read()
-            except Exception:
+            asset = _gzip_asset("login.html")
+            if not asset:
                 self._send(500, "login.html not found", "text/plain; charset=utf-8")
                 return
-            self._send(200, body, "text/html; charset=utf-8",
-                       extra_headers=[("Cache-Control", "no-store")])
+            self._send(200, asset[0], "text/html; charset=utf-8",
+                       extra_headers=[("Cache-Control", "no-store")], gz=asset[1])
             return
         if path in ("/", "/index.html"):
             if not self._authed():
                 self._redirect("/login")
                 return
-            try:
-                with open(INDEX, "rb") as f:
-                    body = f.read()
-            except Exception:
+            asset = _gzip_asset("index.html")
+            if not asset:
                 self._send(500, "index.html not found", "text/plain; charset=utf-8")
                 return
-            self._send(200, body, "text/html; charset=utf-8",
-                       extra_headers=[("Cache-Control", "no-store")])
+            self._send(200, asset[0], "text/html; charset=utf-8",
+                       extra_headers=[("Cache-Control", "no-store")], gz=asset[1])
             return
         if path == "/api/health":
             if not self._authed():
@@ -784,14 +817,20 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "not found"})
 
     def _static(self, name, content_type):
-        try:
-            with open(os.path.join(BASE, name), "rb") as f:
-                body = f.read()
-        except Exception:
+        asset = _gzip_asset(name)
+        if not asset:
             self._json(404, {"ok": False, "error": "not found"})
             return
-        self._send(200, body, content_type,
-                   extra_headers=[("Cache-Control", "public, max-age=3600")])
+        raw, packed, etag = asset
+        headers = [("Cache-Control", "public, max-age=3600"), ("ETag", etag)]
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            for key, value in headers:
+                self.send_header(key, value)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send(200, raw, content_type, extra_headers=headers, gz=packed)
 
     def do_POST(self):
         path = urlparse(self.path).path

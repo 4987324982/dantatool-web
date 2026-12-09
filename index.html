@@ -284,7 +284,12 @@ async function api(path,body={}){
   if(r.status===401){location.replace("/login?expired=1");throw new Error("Требуется вход");}
   let j;
   try{j=await r.json();}catch(e){throw new Error("Сервер вернул не JSON");}
-  if(!r.ok||!j.ok)throw new Error(j.error||("HTTP "+r.status));
+  if(!r.ok||!j.ok){
+    let msg=j.error||("HTTP "+r.status);
+    const ra=Number(r.headers.get("Retry-After")||0);
+    if(ra&&(r.status===429||r.status===503)) msg+=" Повторите через "+ra+" с.";
+    throw new Error(msg);
+  }
   return j;
 }
 
