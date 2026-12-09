@@ -135,6 +135,7 @@ ADMIN_COOKIE = "dt_admin"
 ADMIN_TTL = 12 * 3600
 LOG_DIR = os.path.join(tempfile.gettempdir(), "dantatool-logs")
 LOG_PATH = os.path.join(LOG_DIR, "requests.jsonl")
+HISTORY_STAMP = os.path.join(LOG_DIR, "history.json")
 LOG_MAX_BYTES = 4 * 1024 * 1024
 LOG_KEEP = 20000
 LOG_TAIL = deque(maxlen=800)
@@ -240,6 +241,25 @@ def read_log(limit=200):
         return [json.loads(line) for line in lines][::-1]
     except Exception:
         return []
+
+
+def get_history_purge():
+    try:
+        with open(HISTORY_STAMP, "r", encoding="utf-8") as f:
+            return int(json.load(f).get("purge") or 0)
+    except Exception:
+        return 0
+
+
+def set_history_purge():
+    stamp = int(time.time())
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(HISTORY_STAMP, "w", encoding="utf-8") as f:
+            json.dump({"purge": stamp}, f)
+    except Exception:
+        pass
+    return stamp
 
 
 def clear_log():
@@ -1149,7 +1169,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(401, {"ok": False, "error": "Требуется вход."})
                 return
             self._json(200, {"ok": True, "service": "dantatool-web",
-                            "session_secret": SESSION_SECRET_SOURCE})
+                            "session_secret": SESSION_SECRET_SOURCE,
+                            "history_purge": get_history_purge()})
             return
         if path in ("/api/lookup", "/api/lookup.xml"):
             if not self._authed():
@@ -1203,6 +1224,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/admin/login":
             self._handle_admin_login()
+            return
+        if path == "/api/admin/purge-history":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            stamp = set_history_purge()
+            self._json(200, {"ok": True, "purge": stamp})
             return
         if path == "/api/admin/clear":
             if not self._admin_authed():

@@ -68,6 +68,7 @@
         </select>
         <button id="refresh">Обновить</button>
         <button id="clear" title="Удалить все записи журнала">Очистить</button>
+        <button id="purge" title="Очистить локальную историю у всех пользователей при следующем заходе">Историю у всех</button>
         <label class="row" style="gap:4px"><input id="auto" type="checkbox" style="width:auto"> авто 10 с</label>
         <button id="out">Выйти</button>
       </div>
@@ -194,6 +195,17 @@ $("#clear").onclick = async () => {
     const r = await fetch("/api/admin/clear", { method: "POST" });
     if (r.status === 401) { showLogin("Нужен админ-ключ."); return; }
     await load();
+  } catch (e) {
+    alert("Ошибка сети: " + e.message);
+  }
+};
+$("#purge").onclick = async () => {
+  if (!confirm("Очистить историю запросов в браузерах всех пользователей при следующем заходе?")) return;
+  try {
+    const r = await fetch("/api/admin/purge-history", { method: "POST" });
+    if (r.status === 401) { showLogin("Нужен админ-ключ."); return; }
+    const j = await r.json();
+    alert(j.ok ? "Метка выставлена. История исчезнет у всех при следующей загрузке сайта." : (j.error || "Ошибка"));
   } catch (e) {
     alert("Ошибка сети: " + e.message);
   }

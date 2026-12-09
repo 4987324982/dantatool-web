@@ -2094,7 +2094,24 @@ view.addEventListener("keydown",e=>{
   if(btn&&!btn.disabled){e.preventDefault();btn.click();}
 });
 
+async function checkHistoryPurge(){
+  try{
+    const r=await fetch("/api/health");
+    if(!r.ok)return;
+    const j=await r.json();
+    const stamp=Number(j.history_purge||0);
+    const seen=Number(storeGet("purge_seen",0)||0);
+    if(stamp>seen){
+      history=[];storeSet("history",history);
+      searches=[];storeSet("searches",searches);
+      storeSet("purge_seen",stamp);
+      if(current==="history")render();
+      toast("История очищена администратором");
+    }
+  }catch(e){}
+}
 render();
+checkHistoryPurge();
 (function(){
   const q=new URLSearchParams(location.search).get("q");
   if(q&&q.trim()){quickEl.value=q.trim();applyPrimary(q.trim());}
