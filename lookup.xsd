@@ -10,6 +10,8 @@
         <xs:element name="carrier" type="xs:string"/>
         <xs:element name="line_type" type="xs:string"/>
         <xs:element name="ip" type="xs:string"/>
+        <xs:element name="demo_ip" type="xs:string"/>
+        <xs:element name="timestamp" type="xs:string"/>
       </xs:sequence>
     </xs:complexType>
   </xs:element>

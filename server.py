@@ -66,6 +66,13 @@ HEAVY_SLOTS = 8
 HEAVY_LIMIT = 25
 HEAVY_WINDOW = 60.0
 
+PAGES = {
+    "/lookup": ("lookup.html", "text/html; charset=utf-8", "%2Flookup"),
+    "/lookup.xml": ("lookup.xhtml", "application/xhtml+xml; charset=utf-8", "%2Flookup.xml"),
+    "/lookup-max": ("lookup-max.xhtml", "application/xhtml+xml; charset=utf-8", "%2Flookup-max"),
+    "/lookup.xsd": ("lookup.xsd", "application/xml; charset=utf-8", "%2Flookup.xsd"),
+}
+
 _COMPRESSIBLE = ("text/", "application/json", "application/javascript",
                  "application/manifest+json", "image/svg+xml")
 _GZ_CACHE = {}
@@ -284,6 +291,7 @@ def heavy_ok(ip):
 
 
 IP_NOTE = "недоступно — IP не привязан к номеру (IP выдаётся устройству при подключении)"
+DEMO_IP = "203.0.113.7"  # RFC 5737: диапазон для документации, реальным адресам не принадлежит
 NUMVERIFY_KEY = (os.environ.get("NUMVERIFY_KEY") or "").strip()
 
 
@@ -354,6 +362,7 @@ def _xml_value(value):
 
 def phone_lookup_xml(raw):
     d = phone_lookup(raw)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     body = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         "<response>",
@@ -364,6 +373,8 @@ def phone_lookup_xml(raw):
         "  <carrier>%s</carrier>" % _xml_value(d.get("carrier")),
         "  <line_type>%s</line_type>" % _xml_value(d.get("line_type")),
         "  <ip>%s</ip>" % _xml_value(d.get("ip")),
+        "  <demo_ip>%s</demo_ip>" % DEMO_IP,
+        "  <timestamp>%s</timestamp>" % stamp,
         "</response>",
         "",
     ]
@@ -869,28 +880,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/robots.txt":
             self._send(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
             return
-        if path in ("/lookup.xml", "/lookup.xsd"):
+        page = PAGES.get(path)
+        if page:
             if not self._authed():
-                self._redirect("/login?next=%2Flookup.xml")
+                self._redirect("/login?next=" + page[2])
                 return
-            name = "lookup.xhtml" if path == "/lookup.xml" else "lookup.xsd"
-            ctype = "application/xhtml+xml; charset=utf-8" if name.endswith(".xhtml") else "application/xml; charset=utf-8"
-            asset = _gzip_asset(name)
+            asset = _gzip_asset(page[0])
             if not asset:
-                self._send(404, "%s not found" % name, "text/plain; charset=utf-8")
+                self._send(404, "%s not found" % page[0], "text/plain; charset=utf-8")
                 return
-            self._send(200, asset[0], ctype,
-                       extra_headers=[("Cache-Control", "no-store")], gz=asset[1])
-            return
-        if path == "/lookup":
-            if not self._authed():
-                self._redirect("/login?next=%2Flookup")
-                return
-            asset = _gzip_asset("lookup.html")
-            if not asset:
-                self._send(404, "lookup.html not found", "text/plain; charset=utf-8")
-                return
-            self._send(200, asset[0], "text/html; charset=utf-8",
+            self._send(200, asset[0], page[1],
                        extra_headers=[("Cache-Control", "no-store")], gz=asset[1])
             return
         if path == "/login":

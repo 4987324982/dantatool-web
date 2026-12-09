@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ru">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Поиск по номеру MAX XML</title>
+  <style type="text/css">
+    body{font-family:Consolas,monospace;background:#0a0a0a;color:#0f0;display:flex;justify-content:center;padding-top:60px;margin:0;min-height:100vh;box-sizing:border-box}
+    .box{background:#111;padding:30px;border:1px solid #0f0;border-radius:10px;width:500px;max-width:calc(100% - 32px);height:fit-content;box-shadow:0 0 20px #0f0}
+    input,button{width:100%;padding:12px;margin:8px 0;border-radius:6px;border:1px solid #0f0;background:#000;color:#0f0;box-sizing:border-box}
+    button{background:#0f0;color:#000;font-weight:bold;cursor:pointer}
+    button:disabled{opacity:.6;cursor:default}
+    #result{margin-top:20px;background:#000;padding:15px;border-radius:6px;white-space:pre-wrap;min-height:100px;font:12px/1.6 Consolas,monospace;overflow-x:auto}
+    .error{color:#f00}
+    .links{font-size:11px;color:#0a0}
+    .links a{color:#0a0;text-decoration:none}
+    .links a:hover{color:#0f0;text-decoration:underline}
+  </style>
+  <script type="text/javascript"><![CDATA[
+    function lookup(){
+      var btn=document.getElementById('go');
+      var pre=document.getElementById('result');
+      var phone=document.getElementById('phone').value;
+      if(!phone.replace(/\s+/g,'')){
+        pre.className='error';
+        pre.textContent='Введи номер, босс';
+        return;
+      }
+      var xhr=new XMLHttpRequest();
+      btn.disabled=true;btn.textContent='Ищу…';
+      xhr.open('GET','/api/lookup.xml?phone='+encodeURIComponent(phone),true);
+      xhr.onreadystatechange=function(){
+        if(xhr.readyState!==4)return;
+        btn.disabled=false;btn.textContent='Искать';
+        if(xhr.status===401){location.replace('/login?next=%2Flookup-max');return;}
+        if(xhr.status===200){
+          var parser=new DOMParser();
+          var xml=parser.parseFromString(xhr.responseText,'application/xml');
+          if(xml.getElementsByTagName('parsererror').length){
+            pre.className='error';
+            pre.textContent='Ответ не разобран как XML';
+            return;
+          }
+          var xsltSrc=document.getElementById('xslt').textContent.replace(/^\s*<\?xml[^>]*\?>/,'').trim();
+          var xslt=parser.parseFromString(xsltSrc,'application/xml');
+          if(xslt.getElementsByTagName('parsererror').length){
+            pre.className='error';
+            pre.textContent='XSLT не разобран';
+            return;
+          }
+          var proc=new XSLTProcessor();
+          proc.importStylesheet(xslt);
+          var frag=proc.transformToFragment(xml,document);
+          pre.className='';
+          pre.textContent='';
+          if(frag){pre.appendChild(frag);}
+          else{pre.textContent='Преобразование не удалось';}
+        } else {
+          pre.className='error';
+          pre.textContent='Ошибка: '+xhr.status;
+        }
+      };
+      xhr.send();
+    }
+    window.onload=function(){
+      document.getElementById('go').onclick=lookup;
+      document.getElementById('phone').onkeydown=function(e){
+        if(e.key==='Enter'){lookup();}
+      };
+    };
+  ]]></script>
+  <script type="text/xml" id="xslt"><![CDATA[
+    <?xml version="1.0" encoding="UTF-8"?>
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:template match="/">
+        <xsl:text>=== РЕЗУЛЬТАТ ПОИСКА ===&#10;</xsl:text>
+        <xsl:for-each select="response/*">
+          <xsl:value-of select="name()"/>
+          <xsl:text>: </xsl:text>
+          <xsl:value-of select="."/>
+          <xsl:text>&#10;</xsl:text>
+        </xsl:for-each>
+        <xsl:text>========================&#10;</xsl:text>
+      </xsl:template>
+    </xsl:stylesheet>
+  ]]></script>
+</head>
+<body>
+  <div class="box">
+    <div class="links"><a href="/lookup">← JSON</a> · <a href="/lookup.xml">XML</a> · <a href="/lookup.xsd">XSD</a></div>
+    <h2>MAX XML Поиск</h2>
+    <input id="phone" placeholder="+79161234567"/>
+    <button id="go">Искать</button>
+    <pre id="result"></pre>
+    <div class="links" style="margin-top:12px;line-height:1.5">demo_ip — условный адрес из документационного диапазона (203.0.113.0/24), к номеру не относится.</div>
+  </div>
+</body>
+</html>
