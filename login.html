@@ -40,6 +40,9 @@ button{all:unset;background:var(--red);color:#fff;border-radius:7px;padding:11px
 button:hover{background:#ff3d6b}
 button:disabled{opacity:.55;cursor:wait}
 #err{min-height:18px;margin-top:10px;color:var(--red);font-size:12px}
+a.support{display:block;margin-top:6px;padding:10px 14px;border:1px solid var(--border);border-radius:7px;
+  background:var(--card2,#1c1630);color:var(--cyan);text-align:center;text-decoration:none;font:600 12.5px var(--sans)}
+a.support:hover{background:#1d1733;border-color:var(--cyan)}
 .hint{margin-top:2px;color:#6f6589;font-size:10.5px;line-height:1.5}
 .foot{margin-top:14px;text-align:center;color:#5c5474;font-size:10px;letter-spacing:.4px}
 </style>
@@ -56,6 +59,7 @@ button:disabled{opacity:.55;cursor:wait}
       <button id="go" type="submit">Войти</button>
     </form>
     <div id="err" role="alert" aria-live="polite"></div>
+      <a class="support" href="/support">Нет ключа? Связь с админом</a>
       <div class="hint">Регистр и дефисы не важны. После входа доступ сохранится в этом браузере на 7 дней.</div>
       <div class="hint">Сайт ведёт журнал обращений (время, IP, параметры запроса) для администрирования. Журнал виден только владельцу.</div>
   </div>

@@ -39,6 +39,7 @@ STATIC = {
     "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
     "/admin": ("admin.html", "text/html; charset=utf-8"),
+    "/support": ("support.html", "text/html; charset=utf-8"),
     "/vendor/pdf-lib.min.js": ("vendor/pdf-lib.min.js", "application/javascript; charset=utf-8"),
     "/vendor/fontkit.umd.min.js": ("vendor/fontkit.umd.min.js", "application/javascript; charset=utf-8"),
     "/js/export.js": ("js/export.js", "application/javascript; charset=utf-8"),
@@ -136,6 +137,87 @@ ADMIN_TTL = 12 * 3600
 LOG_DIR = os.path.join(tempfile.gettempdir(), "dantatool-logs")
 LOG_PATH = os.path.join(LOG_DIR, "requests.jsonl")
 HISTORY_STAMP = os.path.join(LOG_DIR, "history.json")
+CHAT_PATH = os.path.join(LOG_DIR, "chats.jsonl")
+CHAT_MAX_BYTES = 2 * 1024 * 1024
+CHAT_MAX_LEN = 1000
+CHAT_LIMIT = 10
+CHAT_WINDOW = 600.0
+CHAT_TAIL = deque(maxlen=500)
+_CHAT_LOCK = threading.Lock()
+_CHAT_RATE = defaultdict(deque)
+
+
+def chat_ok(ip):
+    now = time.time()
+    with _CHAT_LOCK:
+        if len(_CHAT_RATE) > RATE_IPS_MAX:
+            _CHAT_RATE.clear()
+        q = _CHAT_RATE[ip]
+        while q and now - q[0] > CHAT_WINDOW:
+            q.popleft()
+        if len(q) >= CHAT_LIMIT:
+            return False
+        q.append(now)
+        return True
+
+
+def chat_add(ip, role, text):
+    entry = {"ts": int(time.time()), "ip": ip, "role": role, "text": text[:CHAT_MAX_LEN]}
+    with _CHAT_LOCK:
+        CHAT_TAIL.append(entry)
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(CHAT_PATH, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            if os.path.getsize(CHAT_PATH) > CHAT_MAX_BYTES:
+                with open(CHAT_PATH, "r", encoding="utf-8") as f:
+                    keep = f.readlines()[-5000:]
+                with open(CHAT_PATH, "w", encoding="utf-8") as f:
+                    f.writelines(keep)
+        except Exception:
+            pass
+    return entry
+
+
+def chat_load():
+    with _CHAT_LOCK:
+        if CHAT_TAIL:
+            return list(CHAT_TAIL)
+    rows = []
+    try:
+        with open(CHAT_PATH, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+    except Exception:
+        return []
+    return rows
+
+
+def chat_for_ip(ip, limit=200):
+    rows = [m for m in chat_load() if m.get("ip") == ip]
+    return rows[-limit:]
+
+
+def chat_threads():
+    threads = {}
+    for msg in chat_load():
+        ip = msg.get("ip") or "—"
+        item = threads.setdefault(ip, {"ip": ip, "count": 0, "last_ts": 0,
+                                       "last_text": "", "last_role": "", "user_count": 0})
+        item["count"] += 1
+        if msg.get("role") == "user":
+            item["user_count"] += 1
+        if msg.get("ts", 0) >= item["last_ts"]:
+            item["last_ts"] = int(msg.get("ts") or 0)
+            item["last_text"] = str(msg.get("text") or "")[:90]
+            item["last_role"] = msg.get("role") or ""
+    return sorted(threads.values(), key=lambda x: -x["last_ts"])
 LOG_MAX_BYTES = 4 * 1024 * 1024
 LOG_KEEP = 20000
 LOG_TAIL = deque(maxlen=800)
@@ -984,6 +1066,11 @@ class Handler(BaseHTTPRequestHandler):
         forwarded = self.headers.get("X-Forwarded-For", "")
         return forwarded.split(",")[0].strip() if forwarded else self.client_address[0]
 
+    def _chat_ip(self):
+        forwarded = self.headers.get("X-Forwarded-For", "")
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        return parts[-1] if parts else self.client_address[0]
+
     def _cookie(self, token):
         parts = ["%s=%s" % (SESSION_COOKIE, token), "Path=/", "HttpOnly",
                  "SameSite=Lax", "Max-Age=%d" % SESSION_TTL]
@@ -1114,6 +1201,32 @@ class Handler(BaseHTTPRequestHandler):
         self._started = time.time()
         self._target = ""
         path = urlparse(self.path).path
+        if path == "/api/admin/chats":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            threads = chat_threads()
+            self._json(200, {"ok": True, "threads": threads, "count": len(threads)})
+            return
+        if path == "/api/admin/chat":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            ip = (qs.get("ip") or [""])[0].strip()
+            if not ip:
+                self._json(400, {"ok": False, "error": "Не указан IP."})
+                return
+            rows = chat_for_ip(ip)
+            self._json(200, {"ok": True, "ip": ip, "rows": rows, "count": len(rows)})
+            return
+        if path == "/api/chat/my":
+            ip = self._chat_ip()
+            rows = chat_for_ip(ip)
+            self._json(200, {"ok": True, "ip": ip,
+                             "rows": [{"ts": m["ts"], "role": m.get("role", "user"),
+                                       "text": m.get("text", "")} for m in rows]})
+            return
         if path == "/api/admin/log":
             if not self._admin_authed():
                 self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
@@ -1224,6 +1337,55 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/admin/login":
             self._handle_admin_login()
+            return
+        if path == "/api/chat/send":
+            ip = self._chat_ip()
+            if not chat_ok(ip) or not rate_ok(ip):
+                self._json(429, {"ok": False, "error": "Слишком много сообщений. Подождите 10 минут."},
+                           extra_headers=[("Retry-After", "600")])
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except Exception:
+                length = 0
+            if length <= 0 or length > 4096:
+                self._json(400, {"ok": False, "error": "Некорректный размер сообщения."})
+                return
+            try:
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+                text = str((data or {}).get("text", "")).strip()
+            except Exception:
+                self._json(400, {"ok": False, "error": "Ожидается JSON."})
+                return
+            if not text:
+                self._json(400, {"ok": False, "error": "Сообщение пустое."})
+                return
+            entry = chat_add(ip, "user", text)
+            self._json(200, {"ok": True, "ts": entry["ts"]})
+            return
+        if path == "/api/admin/chat/send":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except Exception:
+                length = 0
+            if length <= 0 or length > 4096:
+                self._json(400, {"ok": False, "error": "Некорректный размер сообщения."})
+                return
+            try:
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+                ip = str((data or {}).get("ip", "")).strip()
+                text = str((data or {}).get("text", "")).strip()
+            except Exception:
+                self._json(400, {"ok": False, "error": "Ожидается JSON."})
+                return
+            if not ip or not text:
+                self._json(400, {"ok": False, "error": "Нужны ip и text."})
+                return
+            entry = chat_add(ip, "admin", text)
+            self._json(200, {"ok": True, "ts": entry["ts"]})
             return
         if path == "/api/admin/purge-history":
             if not self._admin_authed():

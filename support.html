@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Связь с админом — DANTATOOL</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+  :root{--bg:#0b0912;--card:#151022;--card2:#1c1630;--border:#2c2344;--white:#f4f1ff;--muted:#9b93b5;
+    --cyan:#39e0ff;--green:#38e08a;--red:#ff5d73;--mono:ui-monospace,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--white);font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;
+    display:flex;justify-content:center;padding:40px 16px;min-height:100vh}
+  .box{width:100%;max-width:560px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:12px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+  #ip{font-family:var(--mono);color:var(--cyan)}
+  #log{height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;margin-bottom:12px}
+  .msg{max-width:82%;padding:9px 12px;border-radius:12px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+  .me{align-self:flex-end;background:#123f52;border:1px solid #1c6c8a}
+  .adm{align-self:flex-start;background:var(--card2);border:1px solid var(--border)}
+  .who{font-size:10px;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em}
+  .time{font-size:10px;color:#6f6790;margin-top:4px}
+  textarea{width:100%;min-height:74px;resize:vertical;background:var(--card2);color:var(--white);
+    border:1px solid var(--border);border-radius:8px;padding:10px;font:inherit}
+  textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  button{font:inherit;border-radius:8px;border:1px solid var(--cyan);background:var(--cyan);color:#04121a;
+    font-weight:600;padding:9px 16px;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  .hint{color:var(--muted);font-size:11px;margin-top:10px}
+  a{color:var(--cyan)}
+  .empty{color:var(--muted);text-align:center;margin:auto;font-size:12px}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Связь с админом</h1>
+  <p class="sub">Ваш IP: <b id="ip">…</b> · переписка видна вам и администратору</p>
+  <div class="card">
+    <div id="log"><div class="empty">Сообщений пока нет. Напишите первым.</div></div>
+    <textarea id="text" maxlength="1000" placeholder="Опишите проблему: что не работает, какой код выдавали, что видите на экране…"></textarea>
+    <div class="row">
+      <button id="send">Отправить</button>
+      <span class="hint" id="status"></span>
+    </div>
+    <div class="hint">Сообщения хранятся на сервере и привязаны к вашему IP. Не присылайте коды доступа и пароли — администратор их не запрашивает. Ответ появится здесь, страница обновляется сама.</div>
+  </div>
+  <p class="sub" style="margin-top:14px"><a href="/login">← Вернуться к входу</a></p>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+let lastCount = -1;
+
+function fmt(ts) {
+  try {
+    const d = new Date(Number(ts) * 1000);
+    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  } catch (e) { return ""; }
+}
+
+function render(rows) {
+  const log = $("#log");
+  if (!rows.length) {
+    if (lastCount !== 0) {
+      log.textContent = "";
+      const d = document.createElement("div");
+      d.className = "empty";
+      d.textContent = "Сообщений пока нет. Напишите первым.";
+      log.appendChild(d);
+    }
+    lastCount = 0;
+    return;
+  }
+  log.textContent = "";
+  const frag = document.createDocumentFragment();
+  for (const m of rows) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + (m.role === "admin" ? "adm" : "me");
+    const who = document.createElement("div");
+    who.className = "who";
+    who.textContent = m.role === "admin" ? "Администратор" : "Вы";
+    const body = document.createElement("div");
+    body.textContent = m.text;
+    const time = document.createElement("div");
+    time.className = "time";
+    time.textContent = fmt(m.ts);
+    wrap.appendChild(who); wrap.appendChild(body); wrap.appendChild(time);
+    frag.appendChild(wrap);
+  }
+  log.appendChild(frag);
+  log.scrollTop = log.scrollHeight;
+  lastCount = rows.length;
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/chat/my");
+    if (!r.ok) return;
+    const j = await r.json();
+    $("#ip").textContent = j.ip || "—";
+    render(j.rows || []);
+  } catch (e) {}
+}
+
+async function send() {
+  const btn = $("#send");
+  const text = $("#text").value.trim();
+  if (!text) { $("#status").textContent = "Пустое сообщение"; return; }
+  btn.disabled = true;
+  $("#status").textContent = "Отправляю…";
+  try {
+    const r = await fetch("/api/chat/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      $("#text").value = "";
+      $("#status").textContent = "Отправлено";
+      await load();
+      setTimeout(() => { $("#status").textContent = ""; }, 2500);
+    } else {
+      $("#status").textContent = j.error || ("Ошибка " + r.status);
+    }
+  } catch (e) {
+    $("#status").textContent = "Ошибка сети: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("#send").onclick = send;
+$("#text").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+});
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

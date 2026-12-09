@@ -79,6 +79,33 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
+    <div class="card" style="margin-top:16px">
+      <h2 style="margin:0 0 8px">Чаты поддержки</h2>
+      <p class="sub" style="margin:0 0 10px">Каждое обращение с сайта — отдельный чат по IP. Видны только вам.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button id="chatsRefresh">Обновить чаты</button>
+        <label class="row" style="gap:4px"><input id="chatsAuto" type="checkbox" style="width:auto"> авто 10 с</label>
+        <span class="sub" id="chatsCount"></span>
+      </div>
+      <div class="tw" style="max-height:220px">
+        <table>
+          <thead><tr><th>IP клиента</th><th>Сообщений</th><th>Последнее</th><th>Время (UTC)</th></tr></thead>
+          <tbody id="threads"></tbody>
+        </table>
+      </div>
+      <div id="chatBox" hidden style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <b id="chatIp" style="font-family:var(--mono);color:var(--cyan)"></b>
+          <button id="chatClose">Закрыть</button>
+        </div>
+        <div id="chatLog" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px"></div>
+        <textarea id="chatText" maxlength="1000" placeholder="Ответ клиенту…" style="width:100%;min-height:64px;margin-top:10px;background:var(--card2);color:var(--white);border:1px solid var(--border);border-radius:8px;padding:9px;font:inherit"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="primary" id="chatSend">Отправить</button>
+          <span class="sub" id="chatStatus"></span>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 <script>
@@ -224,7 +251,140 @@ $("#out").onclick = async () => {
   showLogin("Вы вышли.");
 };
 
+let curChat = null;
+let chatsTimer = null;
+
+function isoUTC(ts) {
+  const d = new Date(Number(ts) * 1000);
+  return d.toISOString().slice(0, 19).replace("T", " ");
+}
+
+async function loadChats() {
+  try {
+    const r = await fetch("/api/admin/chats");
+    if (r.status === 401) { showLogin("Нужен админ-ключ."); return; }
+    const j = await r.json();
+    const threads = j.threads || [];
+    const tb = $("#threads");
+    tb.textContent = "";
+    $("#chatsCount").textContent = threads.length ? (threads.length + " диалог(ов)") : "пока пусто";
+    if (!threads.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4; td.className = "empty";
+      td.textContent = "Обращений нет";
+      tr.appendChild(td); tb.appendChild(tr);
+      return;
+    }
+    for (const t of threads) {
+      const tr = document.createElement("tr");
+      tr.style.cursor = "pointer";
+      const vals = [t.ip || "", String(t.count || 0),
+                    (t.last_role === "admin" ? "→ " : "") + (t.last_text || "—"),
+                    isoUTC(t.last_ts)];
+      vals.forEach((v, i) => {
+        const td = document.createElement("td");
+        td.textContent = v;
+        if (i === 0) td.style.color = "var(--cyan)";
+        tr.appendChild(td);
+      });
+      tr.title = "Открыть чат";
+      tr.onclick = () => openChat(t.ip);
+      tb.appendChild(tr);
+    }
+  } catch (e) { /* сеть */ }
+}
+
+async function openChat(ip) {
+  curChat = ip;
+  $("#chatBox").hidden = false;
+  $("#chatIp").textContent = "Чат: " + ip;
+  await loadChat();
+}
+
+async function loadChat() {
+  if (!curChat) return;
+  try {
+    const r = await fetch("/api/admin/chat?ip=" + encodeURIComponent(curChat));
+    if (r.status === 401) { showLogin("Нужен админ-ключ."); return; }
+    const j = await r.json();
+    const log = $("#chatLog");
+    log.textContent = "";
+    const rows = j.rows || [];
+    if (!rows.length) {
+      const d = document.createElement("div");
+      d.className = "empty";
+      d.textContent = "Сообщений нет";
+      log.appendChild(d);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const m of rows) {
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "max-width:78%;padding:8px 11px;border-radius:10px;font-size:12px;white-space:pre-wrap;word-break:break-word;" +
+        (m.role === "admin"
+          ? "align-self:flex-end;background:#123f52;border:1px solid #1c6c8a;"
+          : "align-self:flex-start;background:#1c1630;border:1px solid #2c2344;");
+      const who = document.createElement("div");
+      who.style.cssText = "font-size:9px;color:#9b93b5;margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em";
+      who.textContent = m.role === "admin" ? "Вы" : curChat;
+      const body = document.createElement("div");
+      body.textContent = m.text;
+      const time = document.createElement("div");
+      time.style.cssText = "font-size:9px;color:#6f6790;margin-top:3px";
+      time.textContent = isoUTC(m.ts);
+      wrap.appendChild(who); wrap.appendChild(body); wrap.appendChild(time);
+      frag.appendChild(wrap);
+    }
+    log.appendChild(frag);
+    log.scrollTop = log.scrollHeight;
+  } catch (e) { /* сеть */ }
+}
+
+async function sendChat() {
+  if (!curChat) return;
+  const text = $("#chatText").value.trim();
+  if (!text) { $("#chatStatus").textContent = "Пусто"; return; }
+  const btn = $("#chatSend");
+  btn.disabled = true;
+  $("#chatStatus").textContent = "Отправляю…";
+  try {
+    const r = await fetch("/api/admin/chat/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ip: curChat, text })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      $("#chatText").value = "";
+      $("#chatStatus").textContent = "Отправлено";
+      await loadChat();
+      setTimeout(() => { $("#chatStatus").textContent = ""; }, 2500);
+    } else {
+      $("#chatStatus").textContent = j.error || ("Ошибка " + r.status);
+    }
+  } catch (e) {
+    $("#chatStatus").textContent = "Ошибка сети";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("#chatsRefresh").onclick = loadChats;
+$("#chatClose").onclick = () => { curChat = null; $("#chatBox").hidden = true; };
+$("#chatSend").onclick = sendChat;
+$("#chatText").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendChat();
+});
+$("#chatsAuto").onchange = () => {
+  clearInterval(chatsTimer); chatsTimer = null;
+  if ($("#chatsAuto").checked) {
+    chatsTimer = setInterval(() => { loadChats(); if (curChat) loadChat(); }, 10000);
+  }
+};
+
 load();
+loadChats();
 </script>
 </body>
 </html>
