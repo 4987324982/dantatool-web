@@ -157,6 +157,7 @@ async function load() {
     if (r.status === 503) { const j = await r.json(); showLogin(j.error || "Админ-ключ не задан."); return; }
     const j = await r.json();
     all = j.rows || [];
+    $("#msg").textContent = "";
     $("#loginCard").hidden = true;
     $("#panel").hidden = false;
     draw();
