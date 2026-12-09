@@ -152,11 +152,36 @@ def _load_admin_key():
         return ""
 
 
+def _load_admin_hashes():
+    hashes = set()
+    try:
+        with open(os.path.join(BASE, "admin_key_sha256.txt"), "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip().lower()
+                if len(line) == 64 and all(ch in "0123456789abcdef" for ch in line):
+                    hashes.add(line)
+    except Exception:
+        pass
+    return hashes
+
+
 ADMIN_KEY = _load_admin_key()
+ADMIN_HASHES = _load_admin_hashes()
 
 
 def _admin_ready():
-    return bool(ADMIN_KEY)
+    return bool(ADMIN_KEY or ADMIN_HASHES)
+
+
+def _admin_key_ok(key):
+    if not key:
+        return False
+    if ADMIN_KEY and hmac.compare_digest(key, ADMIN_KEY):
+        return True
+    if ADMIN_HASHES:
+        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        return any(hmac.compare_digest(digest, known) for known in ADMIN_HASHES)
+    return False
 
 
 def _issue_admin():
@@ -1007,7 +1032,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self._json(400, {"ok": False, "error": "Ожидается JSON."})
             return
-        if key and hmac.compare_digest(key, ADMIN_KEY):
+        if _admin_key_ok(key):
             _login_clear(ip)
             self._json(200, {"ok": True}, extra_headers=[("Set-Cookie", self._admin_cookie(_issue_admin()))])
             return
