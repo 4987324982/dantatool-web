@@ -47,6 +47,10 @@ body{background:var(--bg);color:var(--white);font:14px/1.5 var(--sans)}
 .nav button:hover{background:var(--card2);color:var(--white)}
 .nav button.active{background:var(--card);color:var(--white);font-weight:600}
 .nav .ic{width:18px;text-align:center;color:var(--cyan);font-size:13px}
+.nav a.adm{display:flex;gap:9px;align-items:center;padding:7px 10px;border-radius:6px;
+  color:var(--muted);font-size:12.5px;text-decoration:none;border:1px solid transparent}
+.nav a.adm:hover{background:var(--card2);color:var(--white);border-color:var(--border)}
+.nav a.adm .ic{width:18px;text-align:center;color:var(--yellow,#ffcf6b);font-size:12px;font-weight:700}
 .side .foot{margin-top:auto;color:#5c5474;font-size:9px;padding:10px 10px 2px;line-height:1.6}
 main{flex:1;min-width:0;padding:18px 26px 50px;max-width:1500px}
 header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:10px}
@@ -206,6 +210,7 @@ a.ghostlink:hover{background:#1d1733;color:var(--white)}
       <button data-tab="password"><span class="ic">✱</span>Пароли</button>
       <button data-tab="text"><span class="ic">⌁</span>Текст / кодеки</button>
       <button data-tab="history"><span class="ic">≡</span>История</button>
+      <a class="adm" href="/admin" target="_blank" rel="noopener" title="Журнал обращений — только для владельца"><span class="ic">A</span>Администратор</a>
       <button data-tab="settings"><span class="ic">⚙</span>Настройки</button>
       <button data-tab="about"><span class="ic">ⓘ</span>О сайте</button>
     </nav>
