@@ -20,6 +20,7 @@ from collections import defaultdict, deque
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urljoin, urlparse
+from xml.sax.saxutils import escape as xml_escape
 
 import requests as _real_requests
 
@@ -345,6 +346,28 @@ def phone_lookup(raw):
         out["carrier"] = extra.get("carrier") or out["carrier"]
         out["line_type"] = extra.get("line_type") or out["line_type"]
     return out
+
+
+def _xml_value(value):
+    return "" if value is None else xml_escape(str(value))
+
+
+def phone_lookup_xml(raw):
+    d = phone_lookup(raw)
+    body = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        "<response>",
+        "  <valid>%s</valid>" % ("true" if d.get("valid") else "false"),
+        "  <number>%s</number>" % _xml_value(d.get("number")),
+        "  <country>%s</country>" % _xml_value(d.get("country")),
+        "  <location>%s</location>" % _xml_value(d.get("location")),
+        "  <carrier>%s</carrier>" % _xml_value(d.get("carrier")),
+        "  <line_type>%s</line_type>" % _xml_value(d.get("line_type")),
+        "  <ip>%s</ip>" % _xml_value(d.get("ip")),
+        "</response>",
+        "",
+    ]
+    return "\n".join(body)
 
 
 def phone_text(r):
@@ -846,6 +869,19 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/robots.txt":
             self._send(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
             return
+        if path in ("/lookup.xml", "/lookup.xsd"):
+            if not self._authed():
+                self._redirect("/login?next=%2Flookup.xml")
+                return
+            name = "lookup.xhtml" if path == "/lookup.xml" else "lookup.xsd"
+            ctype = "application/xhtml+xml; charset=utf-8" if name.endswith(".xhtml") else "application/xml; charset=utf-8"
+            asset = _gzip_asset(name)
+            if not asset:
+                self._send(404, "%s not found" % name, "text/plain; charset=utf-8")
+                return
+            self._send(200, asset[0], ctype,
+                       extra_headers=[("Cache-Control", "no-store")], gz=asset[1])
+            return
         if path == "/lookup":
             if not self._authed():
                 self._redirect("/login?next=%2Flookup")
@@ -886,7 +922,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "service": "dantatool-web",
                             "session_secret": SESSION_SECRET_SOURCE})
             return
-        if path == "/api/lookup":
+        if path in ("/api/lookup", "/api/lookup.xml"):
             if not self._authed():
                 self._json(401, {"ok": False, "error": "Требуется вход."})
                 return
@@ -895,11 +931,19 @@ class Handler(BaseHTTPRequestHandler):
                            extra_headers=[("Retry-After", "60")])
                 return
             qs = parse_qs(urlparse(self.path).query)
+            want_xml = path.endswith(".xml") or (qs.get("format") or [""])[0].lower() == "xml"
             raw = (qs.get("phone") or [""])[0][:32].strip()
             if not raw:
-                self._json(400, {"ok": False, "error": "номер не указан"})
+                if want_xml:
+                    self._send(400, '<?xml version="1.0" encoding="UTF-8"?>\n<error>номер не указан</error>\n',
+                               "application/xml; charset=utf-8")
+                else:
+                    self._json(400, {"ok": False, "error": "номер не указан"})
                 return
-            self._json(200, phone_lookup(raw))
+            if want_xml:
+                self._send(200, phone_lookup_xml(raw), "application/xml; charset=utf-8")
+            else:
+                self._json(200, phone_lookup(raw))
             return
         asset = STATIC.get(path)
         if asset:

@@ -517,7 +517,8 @@ function phoneHTML(){
     <p class="note">Тот же разбор в виде JSON: <code>GET /api/lookup?phone=…</code>. Поля как в типовом ответе: <b>valid, number, country, location, carrier, line_type, ip</b>. Можно дергать из скриптов и таблиц.</p>
     <div class="row"><input type="text" id="lookupQ" placeholder="+7 900 123-45-67" value="+7 916 123-45-67">
       <button class="primary" id="lookupGo">Получить JSON</button>
-      <a class="ghostlink" href="/lookup" target="_blank" rel="noopener">Отдельная страница</a></div>
+      <a class="ghostlink" href="/lookup" target="_blank" rel="noopener">Отдельная страница</a>
+      <a class="ghostlink" href="/lookup.xml" target="_blank" rel="noopener">XML-версия</a></div>
     ${outBlock("jout","dantatool-phone.json","JSON появится здесь.")}
   </div>
   <div class="card"><h2>ПАКЕТНАЯ ПРОВЕРКА</h2>

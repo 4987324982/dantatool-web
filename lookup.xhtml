@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ru">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Поиск по номеру XML</title>
+  <style type="text/css">
+    body{font-family:Arial;background:#111;color:#eee;display:flex;justify-content:center;padding-top:80px;margin:0;min-height:100vh;box-sizing:border-box}
+    .box{background:#1e1e1e;padding:30px;border-radius:12px;width:420px;max-width:calc(100% - 32px);height:fit-content}
+    input,button{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:none;box-sizing:border-box}
+    input{background:#2a2a2a;color:#fff}
+    button{background:#00c853;color:#000;font-weight:bold;cursor:pointer}
+    button:disabled{opacity:.6;cursor:default}
+    pre{margin-top:20px;background:#000;padding:15px;border-radius:8px;white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;overflow-x:auto}
+    a.back{display:inline-block;margin-bottom:10px;color:#8f8f8f;font-size:12px;text-decoration:none}
+    a.back:hover{color:#00c853}
+  </style>
+  <script type="text/javascript"><![CDATA[
+    function esc(s){
+      return String(s).replace(/[&<>"']/g,function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+      });
+    }
+    function lookup(){
+      var btn=document.getElementById('go');
+      var pre=document.getElementById('result');
+      var phone=document.getElementById('phone').value;
+      if(!phone.replace(/\s+/g,'')){pre.textContent='Введите номер';return;}
+      var xhr=new XMLHttpRequest();
+      btn.disabled=true;btn.textContent='Ищу…';
+      pre.textContent='Запрашиваю…';
+      xhr.open('GET','/api/lookup.xml?phone='+encodeURIComponent(phone),true);
+      xhr.onreadystatechange=function(){
+        if(xhr.readyState!==4)return;
+        btn.disabled=false;btn.textContent='Искать';
+        if(xhr.status===401){location.replace('/login?next=%2Flookup.xml');return;}
+        if(xhr.status===200){
+          var parser=new DOMParser();
+          var xml=parser.parseFromString(xhr.responseText,'application/xml');
+          if(xml.getElementsByTagName('parsererror').length){
+            pre.textContent='Ответ не разобран как XML';
+            return;
+          }
+          var out='';
+          var nodes=xml.getElementsByTagName('*');
+          for(var i=0;i<nodes.length;i++){
+            if(nodes[i].childNodes.length===1&&nodes[i].firstChild.nodeType===3){
+              out+=nodes[i].tagName+': '+nodes[i].textContent+'\n';
+            }
+          }
+          pre.textContent=out;
+        } else {
+          pre.textContent='Ошибка: '+xhr.status;
+        }
+      };
+      xhr.send();
+    }
+    window.onload=function(){
+      document.getElementById('go').onclick=lookup;
+      document.getElementById('phone').onkeydown=function(e){
+        if(e.key==='Enter'){lookup();}
+      };
+    };
+  ]]></script>
+</head>
+<body>
+  <div class="box">
+    <a class="back" href="/lookup">← JSON-версия</a>
+    <h2>Поиск информации по номеру (XML)</h2>
+    <input id="phone" placeholder="+79161234567"/>
+    <button id="go">Искать</button>
+    <pre id="result"></pre>
+  </div>
+</body>
+</html>
