@@ -680,8 +680,8 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(body, str):
             body = body.encode("utf-8")
         headers = list(extra_headers or [])
-        if "gzip" in self.headers.get("Accept-Encoding", "").lower():
-            if gz is None and len(body) >= 1400 and content_type.startswith(_COMPRESSIBLE):
+        if "gzip" in self.headers.get("Accept-Encoding", "").lower() and content_type.startswith(_COMPRESSIBLE):
+            if gz is None and len(body) >= 1400:
                 gz = gzip.compress(body, 6)
             if gz:
                 body = gz
