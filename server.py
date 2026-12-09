@@ -846,6 +846,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/robots.txt":
             self._send(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
             return
+        if path == "/lookup":
+            if not self._authed():
+                self._redirect("/login?next=%2Flookup")
+                return
+            asset = _gzip_asset("lookup.html")
+            if not asset:
+                self._send(404, "lookup.html not found", "text/plain; charset=utf-8")
+                return
+            self._send(200, asset[0], "text/html; charset=utf-8",
+                       extra_headers=[("Cache-Control", "no-store")], gz=asset[1])
+            return
         if path == "/login":
             if self._authed():
                 self._redirect("/")

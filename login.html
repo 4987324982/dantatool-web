@@ -78,7 +78,11 @@ button:disabled{opacity:.55;cursor:wait}
       var r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:code})});
       var j={};
       try{j=await r.json();}catch(_){}
-      if(r.ok&&j.ok){location.replace("/");return;}
+      if(r.ok&&j.ok){
+        var nx=new URLSearchParams(location.search).get("next")||"";
+        if(nx.charAt(0)==="/"&&nx.charAt(1)!=="/"&&nx.indexOf("\\")<0&&nx.indexOf(":")<0){location.replace(nx);return;}
+        location.replace("/");return;
+      }
       err.textContent=j.error||(r.status===429?"Слишком много попыток. Подождите.":"Неверный код доступа.");
       input.select();
     }catch(_){

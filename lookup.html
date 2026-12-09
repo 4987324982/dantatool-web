@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поиск по номеру — DANTATOOL</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<style>
+  body { font-family: Arial; background:#111; color:#eee; display:flex; justify-content:center; padding-top:80px; margin:0; min-height:100vh; box-sizing:border-box; }
+  .box { background:#1e1e1e; padding:30px; border-radius:12px; width:400px; max-width:calc(100% - 32px); height:fit-content; }
+  input, button { width:100%; padding:12px; margin:8px 0; border-radius:8px; border:none; box-sizing:border-box; }
+  input { background:#2a2a2a; color:#fff; }
+  button { background:#00c853; color:#000; font-weight:bold; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  #result { margin-top:20px; white-space:pre-wrap; background:#000; padding:15px; border-radius:8px; font:12px/1.5 ui-monospace,Consolas,monospace; overflow-x:auto; }
+  .back { display:inline-block; margin-bottom:10px; color:#8f8f8f; font-size:12px; text-decoration:none; }
+  .back:hover { color:#00c853; }
+</style>
+</head>
+<body>
+<div class="box">
+  <a class="back" href="/">← DANTATOOL</a>
+  <h2>Поиск информации по номеру</h2>
+  <input id="phone" placeholder="+79161234567" autocomplete="off" />
+  <button id="go">Искать</button>
+  <div id="result"></div>
+</div>
+<script>
+async function lookup() {
+  const btn = document.getElementById('go');
+  const out = document.getElementById('result');
+  const phone = document.getElementById('phone').value;
+  if (!phone.trim()) { out.textContent = 'Введите номер'; return; }
+  btn.disabled = true;
+  btn.textContent = 'Ищу…';
+  try {
+    const res = await fetch('/api/lookup?phone=' + encodeURIComponent(phone));
+    if (res.status === 401) { location.replace('/login?next=%2Flookup'); return; }
+    const data = await res.json();
+    out.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    out.textContent = 'Ошибка: ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Искать';
+  }
+}
+document.getElementById('go').addEventListener('click', lookup);
+document.getElementById('phone').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') lookup();
+});
+</script>
+</body>
+</html>
