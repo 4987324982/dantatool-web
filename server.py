@@ -242,6 +242,17 @@ def read_log(limit=200):
         return []
 
 
+def clear_log():
+    with _LOG_LOCK:
+        LOG_TAIL.clear()
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(LOG_PATH, "w", encoding="utf-8") as f:
+                f.write("")
+        except Exception:
+            pass
+
+
 def _load_access_hashes():
     hashes = set()
     try:
@@ -1192,6 +1203,13 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/admin/login":
             self._handle_admin_login()
+            return
+        if path == "/api/admin/clear":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            clear_log()
+            self._json(200, {"ok": True, "cleared": True})
             return
         if path == "/api/admin/logout":
             self._json(200, {"ok": True},
