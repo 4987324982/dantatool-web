@@ -1069,7 +1069,17 @@ class Handler(BaseHTTPRequestHandler):
     def _chat_ip(self):
         forwarded = self.headers.get("X-Forwarded-For", "")
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
-        return parts[-1] if parts else self.client_address[0]
+        public = []
+        for item in parts:
+            try:
+                addr = ipaddress.ip_address(item)
+            except ValueError:
+                continue
+            if not (addr.is_private or addr.is_loopback or addr.is_reserved or addr.is_link_local):
+                public.append(item)
+        if public:
+            return public[-1]
+        return parts[0] if parts else self.client_address[0]
 
     def _cookie(self, token):
         parts = ["%s=%s" % (SESSION_COOKIE, token), "Path=/", "HttpOnly",
