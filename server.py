@@ -38,6 +38,7 @@ STATIC = {
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+    "/admin": ("admin.html", "text/html; charset=utf-8"),
     "/vendor/pdf-lib.min.js": ("vendor/pdf-lib.min.js", "application/javascript; charset=utf-8"),
     "/vendor/fontkit.umd.min.js": ("vendor/fontkit.umd.min.js", "application/javascript; charset=utf-8"),
     "/js/export.js": ("js/export.js", "application/javascript; charset=utf-8"),
@@ -129,6 +130,91 @@ SESSION_COOKIE = "dt_session"
 SESSION_TTL = 7 * 24 * 3600
 LOGIN_LIMIT = 10
 LOGIN_WINDOW = 600.0
+
+ADMIN_COOKIE = "dt_admin"
+ADMIN_TTL = 12 * 3600
+LOG_DIR = os.path.join(tempfile.gettempdir(), "dantatool-logs")
+LOG_PATH = os.path.join(LOG_DIR, "requests.jsonl")
+LOG_MAX_BYTES = 4 * 1024 * 1024
+LOG_KEEP = 20000
+LOG_TAIL = deque(maxlen=800)
+_LOG_LOCK = threading.Lock()
+
+
+def _load_admin_key():
+    env = (os.environ.get("ADMIN_KEY") or "").strip()
+    if env:
+        return env
+    try:
+        with open(os.path.join(BASE, "admin_key.txt"), "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+ADMIN_KEY = _load_admin_key()
+
+
+def _admin_ready():
+    return bool(ADMIN_KEY)
+
+
+def _issue_admin():
+    expires = int(time.time()) + ADMIN_TTL
+    signature = hmac.new(SESSION_SECRET, ("admin:%d" % expires).encode("ascii"),
+                         hashlib.sha256).hexdigest()
+    return "%d.%s" % (expires, signature)
+
+
+def _admin_valid(token):
+    if not token or "." not in token:
+        return False
+    raw, signature = token.split(".", 1)
+    try:
+        expires = int(raw)
+    except ValueError:
+        return False
+    if expires < time.time():
+        return False
+    want = hmac.new(SESSION_SECRET, ("admin:%d" % expires).encode("ascii"),
+                    hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, want)
+
+
+def _log_rotate():
+    try:
+        if os.path.getsize(LOG_PATH) > LOG_MAX_BYTES:
+            with open(LOG_PATH, "r", encoding="utf-8") as f:
+                keep = f.readlines()[-LOG_KEEP:]
+            with open(LOG_PATH, "w", encoding="utf-8") as f:
+                f.writelines(keep)
+    except Exception:
+        pass
+
+
+def log_event(entry):
+    with _LOG_LOCK:
+        LOG_TAIL.append(entry)
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(LOG_PATH, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            _log_rotate()
+        except Exception:
+            pass
+
+
+def read_log(limit=200):
+    limit = max(1, min(int(limit), 2000))
+    with _LOG_LOCK:
+        if LOG_TAIL:
+            return list(LOG_TAIL)[-limit:][::-1]
+    try:
+        with open(LOG_PATH, "r", encoding="utf-8") as f:
+            lines = f.readlines()[-limit:]
+        return [json.loads(line) for line in lines][::-1]
+    except Exception:
+        return []
 
 
 def _load_access_hashes():
@@ -379,6 +465,17 @@ def phone_lookup_xml(raw):
         "",
     ]
     return "\n".join(body)
+
+
+def _target_of(data):
+    for key in ("q", "phone", "domain", "url", "host", "cidr", "target"):
+        value = data.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:120]
+    lines = data.get("lines")
+    if isinstance(lines, str) and lines.strip():
+        return "%d строк" % len([x for x in lines.splitlines() if x.strip()])
+    return ""
 
 
 def phone_text(r):
@@ -800,6 +897,29 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except Exception:
             pass
+        self._log_request(status)
+
+    def _log_request(self, status):
+        if getattr(self, "_logged", False):
+            return
+        path = urlparse(self.path).path
+        if path.startswith("/api/admin"):
+            return
+        if not (path.startswith("/api/") or path in
+                ("/", "/login", "/lookup", "/lookup.xml", "/lookup-max")):
+            return
+        self._logged = True
+        started = getattr(self, "_started", None) or time.time()
+        log_event({
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started)),
+            "ip": self._client_ip(),
+            "method": self.command,
+            "path": path,
+            "target": (getattr(self, "_target", "") or "")[:120],
+            "status": status,
+            "ms": int((time.time() - started) * 1000),
+            "ua": (self.headers.get("User-Agent") or "")[:100],
+        })
 
     def _json(self, status, obj, extra_headers=None):
         self._send(status, json.dumps(obj, ensure_ascii=False), extra_headers=extra_headers)
@@ -835,6 +955,65 @@ class Handler(BaseHTTPRequestHandler):
 
     def _authed(self):
         return _session_valid(self._session_token())
+
+    def _admin_cookie(self, token):
+        parts = ["%s=%s" % (ADMIN_COOKIE, token), "Path=/", "HttpOnly",
+                 "SameSite=Strict", "Max-Age=%d" % ADMIN_TTL]
+        if self.headers.get("X-Forwarded-Proto", "") == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _admin_clear_cookie(self):
+        parts = ["%s=" % ADMIN_COOKIE, "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=0"]
+        if self.headers.get("X-Forwarded-Proto", "") == "https":
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def _admin_token(self):
+        raw = self.headers.get("Cookie", "")
+        if not raw:
+            return None
+        cookie = SimpleCookie()
+        try:
+            cookie.load(raw)
+        except Exception:
+            return None
+        morsel = cookie.get(ADMIN_COOKIE)
+        return morsel.value if morsel else None
+
+    def _admin_authed(self):
+        return _admin_valid(self._admin_token())
+
+    def _handle_admin_login(self):
+        ip = self._client_ip()
+        if not _admin_ready():
+            self._json(503, {"ok": False,
+                             "error": "Админ-ключ не задан: добавьте ADMIN_KEY в переменные окружения."})
+            return
+        if not _login_allowed(ip):
+            self._json(429, {"ok": False, "error": "Слишком много попыток. Подождите 10 минут."},
+                       extra_headers=[("Retry-After", "600")])
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except Exception:
+            length = 0
+        if length <= 0 or length > 4096:
+            self._json(400, {"ok": False, "error": "Некорректный запрос."})
+            return
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            key = str((data or {}).get("key", "")).strip()
+        except Exception:
+            self._json(400, {"ok": False, "error": "Ожидается JSON."})
+            return
+        if key and hmac.compare_digest(key, ADMIN_KEY):
+            _login_clear(ip)
+            self._json(200, {"ok": True}, extra_headers=[("Set-Cookie", self._admin_cookie(_issue_admin()))])
+            return
+        _login_fail(ip)
+        time.sleep(0.15)
+        self._json(401, {"ok": False, "error": "Неверный ключ."})
 
     def _redirect(self, location):
         self.send_response(302)
@@ -876,7 +1055,22 @@ class Handler(BaseHTTPRequestHandler):
         self._json(401, {"ok": False, "error": "Неверный код доступа."})
 
     def do_GET(self):
+        self._started = time.time()
+        self._target = ""
         path = urlparse(self.path).path
+        if path == "/api/admin/log":
+            if not self._admin_authed():
+                self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            try:
+                limit = int((qs.get("limit") or ["200"])[0])
+            except ValueError:
+                limit = 200
+            rows = read_log(limit)
+            self._json(200, {"ok": True, "rows": rows, "count": len(rows),
+                             "ready": _admin_ready()})
+            return
         if path == "/robots.txt":
             self._send(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
             return
@@ -932,6 +1126,7 @@ class Handler(BaseHTTPRequestHandler):
             qs = parse_qs(urlparse(self.path).query)
             want_xml = path.endswith(".xml") or (qs.get("format") or [""])[0].lower() == "xml"
             raw = (qs.get("phone") or [""])[0][:32].strip()
+            self._target = raw
             if not raw:
                 if want_xml:
                     self._send(400, '<?xml version="1.0" encoding="UTF-8"?>\n<error>номер не указан</error>\n',
@@ -967,7 +1162,16 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, raw, content_type, extra_headers=headers, gz=packed)
 
     def do_POST(self):
+        self._started = time.time()
+        self._target = ""
         path = urlparse(self.path).path
+        if path == "/api/admin/login":
+            self._handle_admin_login()
+            return
+        if path == "/api/admin/logout":
+            self._json(200, {"ok": True},
+                       extra_headers=[("Set-Cookie", self._admin_clear_cookie())])
+            return
         if path == "/api/login":
             self._handle_login()
             return
@@ -997,6 +1201,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": "Ожидается JSON-объект."})
             return
         data["_client_ip"] = self._client_ip()
+        self._target = _target_of(data)
         heavy = path in HEAVY_PATHS
         if heavy:
             if not heavy_ok(client):
