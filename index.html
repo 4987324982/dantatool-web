@@ -513,6 +513,12 @@ function phoneHTML(){
       <button class="primary" id="go">Разобрать</button></div>
     ${outBlock("out","dantatool-phone.txt","Результат появится здесь.")}
   </div>
+  <div class="card"><h2>JSON-ОТВЕТ API</h2>
+    <p class="note">Тот же разбор в виде JSON: <code>GET /api/lookup?phone=…</code>. Поля как в типовом ответе: <b>valid, number, country, location, carrier, line_type, ip</b>. Можно дергать из скриптов и таблиц.</p>
+    <div class="row"><input type="text" id="lookupQ" placeholder="+7 900 123-45-67" value="+7 916 123-45-67">
+      <button class="primary" id="lookupGo">Получить JSON</button></div>
+    ${outBlock("jout","dantatool-phone.json","JSON появится здесь.")}
+  </div>
   <div class="card"><h2>ПАКЕТНАЯ ПРОВЕРКА</h2>
     <p class="note">Один номер в строке, до 500 строк. Повторы игнорируются. Проверка локальная для каждого номера, без звонков.</p>
     <textarea id="lines" placeholder="+7 900 123-45-67&#10;8 (916) 123-45-67&#10;+7 800 555-35-35"></textarea>
@@ -532,6 +538,7 @@ function phoneHTML(){
       <tr><td>Город</td><td>только для городского кода</td></tr>
       <tr><td>Регион мобильного</td><td>не определяется: коды федеральные</td></tr>
       <tr><td>IP и местоположение</td><td>не определяются</td></tr>
+      <tr><td>Имя владельца</td><td>не определяется: номер не содержит имени, а сервисы вроде GetContact берут записи из чужих адресных книг</td></tr>
     </table>
   </div>
   <div class="card"><h2>ПОЧЕМУ НЕЛЬЗЯ УЗНАТЬ IP И ГОРОД ПО НОМЕРУ</h2>
@@ -970,6 +977,18 @@ function bindThreatmap(){
 
 function bindPhone(){
   const go=$("#go");if(go)go.onclick=()=>run(go,"/api/phone",{q:inputVal("q")},"out","Телефон",inputVal("q"));
+  const lj=$("#lookupGo");
+  if(lj)lj.onclick=async()=>{
+    lj.disabled=true;lj.textContent="Запрашиваю…";setText("jout","Запрашиваю…");startProgress();
+    try{
+      const r=await fetch("/api/lookup?phone="+encodeURIComponent(inputVal("lookupQ")));
+      if(r.status===401){location.replace("/login?expired=1");return;}
+      const j=await r.json();
+      setText("jout",JSON.stringify(j,null,2));
+      if(!r.ok)toast(j.error||("HTTP "+r.status),false);
+    }catch(err){setText("jout","Ошибка: "+err.message);toast(err.message,false);}
+    finally{lj.disabled=false;lj.textContent="Получить JSON";stopProgress();}
+  };
   $("#example").onclick=()=>{$("#lines").value="+7 900 123-45-67\n8 (916) 123-45-67\n+7 800 555-35-35\n+7 495 123-45-67";};
   $("#batchGo").onclick=async e=>{
     const lines=$("#lines").value;if(!lines.trim())return toast("Список пуст",false);

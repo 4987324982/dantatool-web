@@ -19,7 +19,7 @@ import time
 from collections import defaultdict, deque
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qs, urljoin, urlparse
 
 import requests as _real_requests
 
@@ -280,6 +280,71 @@ def heavy_ok(ip):
             return False
         q.append(now)
         return True
+
+
+IP_NOTE = "недоступно — IP не привязан к номеру (IP выдаётся устройству при подключении)"
+NUMVERIFY_KEY = (os.environ.get("NUMVERIFY_KEY") or "").strip()
+
+
+def _numverify(number, timeout=8.0):
+    if not NUMVERIFY_KEY:
+        return None
+    try:
+        r = requests.get("https://apilayer.net/api/validate", params={
+            "access_key": NUMVERIFY_KEY,
+            "number": number,
+            "format": 1,
+        }, timeout=timeout)
+        if r.status_code != 200:
+            return None
+        j = r.json()
+        if not isinstance(j, dict) or j.get("success") is False:
+            return None
+        return j
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def phone_lookup(raw):
+    parsed = contacts.parse_phone(raw)
+    if not parsed.get("ok"):
+        return {
+            "ok": True,
+            "valid": False,
+            "number": str(raw).strip()[:32],
+            "country": None,
+            "location": None,
+            "carrier": None,
+            "line_type": None,
+            "ip": IP_NOTE,
+            "error": parsed.get("error") or "некорректный номер",
+            "source": "локальный разбор",
+        }
+    location = parsed.get("region")
+    if not location:
+        location = ("не определяется: мобильные коды в РФ федеральные"
+                    if parsed.get("type") == "Мобильный" else "нет данных")
+    out = {
+        "ok": True,
+        "valid": bool(parsed.get("valid")),
+        "number": parsed.get("e164"),
+        "country": parsed.get("country"),
+        "location": location,
+        "carrier": parsed.get("operator"),
+        "line_type": parsed.get("type"),
+        "ip": IP_NOTE,
+        "source": "локальный разбор",
+        "formatted": parsed.get("formatted"),
+        "warnings": parsed.get("warnings") or [],
+    }
+    extra = _numverify(out["number"] or raw)
+    if extra and extra.get("valid"):
+        out["source"] = "numverify + локальный разбор"
+        out["country"] = extra.get("country_name") or out["country"]
+        out["location"] = extra.get("location") or out["location"]
+        out["carrier"] = extra.get("carrier") or out["carrier"]
+        out["line_type"] = extra.get("line_type") or out["line_type"]
+    return out
 
 
 def phone_text(r):
@@ -809,6 +874,21 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, "service": "dantatool-web",
                             "session_secret": SESSION_SECRET_SOURCE})
+            return
+        if path == "/api/lookup":
+            if not self._authed():
+                self._json(401, {"ok": False, "error": "Требуется вход."})
+                return
+            if not rate_ok(self._client_ip()):
+                self._json(429, {"ok": False, "error": "Слишком много запросов, подождите минуту."},
+                           extra_headers=[("Retry-After", "60")])
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            raw = (qs.get("phone") or [""])[0][:32].strip()
+            if not raw:
+                self._json(400, {"ok": False, "error": "номер не указан"})
+                return
+            self._json(200, phone_lookup(raw))
             return
         asset = STATIC.get(path)
         if asset:
