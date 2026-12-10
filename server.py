@@ -486,6 +486,44 @@ _RATE_LOCK = threading.Lock()
 _RATE_SWEEP = [0.0]
 _HEAVY = defaultdict(deque)
 _SLOTS = threading.BoundedSemaphore(HEAVY_SLOTS)
+API_SLOTS = threading.BoundedSemaphore(40)
+CONN_SLOTS = threading.BoundedSemaphore(200)
+_INFLIGHT = {}
+_INFLIGHT_LOCK = threading.Lock()
+STUCK_SECONDS = int(os.environ.get("STUCK_SECONDS", "240"))
+RSS_LIMIT_MB = int(os.environ.get("RSS_LIMIT_MB", "450"))
+
+
+def _rss_mb():
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024.0
+    except Exception:
+        pass
+    return 0.0
+
+
+def _watchdog():
+    while True:
+        time.sleep(20)
+        now = time.time()
+        with _INFLIGHT_LOCK:
+            oldest = min(_INFLIGHT.values()) if _INFLIGHT else 0.0
+            active = len(_INFLIGHT)
+        if oldest and now - oldest > STUCK_SECONDS:
+            print("WATCHDOG: request stuck %.0fs, %d active — restarting"
+                  % (now - oldest, active), flush=True)
+            os._exit(1)
+        rss = _rss_mb()
+        if rss and rss > RSS_LIMIT_MB:
+            print("WATCHDOG: RSS %.0f MB > %d — restarting" % (rss, RSS_LIMIT_MB), flush=True)
+            os._exit(1)
+
+
+def _start_watchdog():
+    threading.Thread(target=_watchdog, name="watchdog", daemon=True).start()
 
 
 def _sweep(now):
@@ -1017,6 +1055,40 @@ def handle_api(path, data):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "DantaToolWeb/1.0"
+    timeout = 30
+
+    def handle(self):
+        if not CONN_SLOTS.acquire(blocking=False):
+            try:
+                self.wfile.write(b"HTTP/1.1 503 Service Unavailable\r\n"
+                                 b"Content-Length: 4\r\nRetry-After: 5\r\n"
+                                 b"Connection: close\r\n\r\nbusy")
+            except Exception:
+                pass
+            return
+        tid = threading.get_ident()
+        try:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT[tid] = time.time()
+            super().handle()
+        finally:
+            with _INFLIGHT_LOCK:
+                _INFLIGHT.pop(tid, None)
+            if getattr(self, "_slot_held", False):
+                self._slot_held = False
+                try:
+                    API_SLOTS.release()
+                except ValueError:
+                    pass
+            CONN_SLOTS.release()
+
+    def _take_slot(self):
+        if API_SLOTS.acquire(blocking=False):
+            self._slot_held = True
+            return True
+        self._json(503, {"ok": False, "error": "Сервер занят, повторите через пару секунд."},
+                   extra_headers=[("Retry-After", "5")])
+        return False
 
     def log_message(self, fmt, *args):
         pass
@@ -1228,6 +1300,8 @@ class Handler(BaseHTTPRequestHandler):
         self._started = time.time()
         self._target = ""
         path = urlparse(self.path).path
+        if path.startswith("/api/") and not self._take_slot():
+            return
         if path == "/api/admin/chats":
             if not self._admin_authed():
                 self._json(401, {"ok": False, "error": "Нужен админ-ключ."})
@@ -1366,6 +1440,8 @@ class Handler(BaseHTTPRequestHandler):
         self._started = time.time()
         self._target = ""
         path = urlparse(self.path).path
+        if not self._take_slot():
+            return
         if path == "/api/admin/login":
             self._handle_admin_login()
             return
@@ -1519,6 +1595,7 @@ def main():
     print("DantaTool Web on http://%s:%d" % (host, port), flush=True)
     if SESSION_SECRET_SOURCE == "temp":
         print("WARNING: SESSION_SECRET не задан — сессии не переживут перезапуск.", flush=True)
+    _start_watchdog()
     srv.serve_forever()
 
 
