@@ -45,6 +45,12 @@ a.support{display:block;margin-top:6px;padding:10px 14px;border:1px solid var(--
 a.support:hover{background:#1d1733;border-color:var(--cyan)}
 .hint{margin-top:2px;color:#6f6589;font-size:10.5px;line-height:1.5}
 .foot{margin-top:14px;text-align:center;color:#5c5474;font-size:10px;letter-spacing:.4px}
+#cyber{display:none;margin:12px 0 4px;padding:8px 6px;border:1px solid #ff2038;border-radius:6px;
+  color:#ff2038;font:700 12px/1.5 var(--mono);letter-spacing:1.2px;text-align:center;
+  text-shadow:0 0 8px rgba(255,32,56,.75)}
+#cyber.on{display:block;animation:cyberblink 1s steps(1,end) infinite}
+@keyframes cyberblink{0%,49%{opacity:1}50%,100%{opacity:.12}}
+@media(prefers-reduced-motion:reduce){#cyber.on{animation:none}}
 </style>
 </head>
 <body>
@@ -53,6 +59,7 @@ a.support:hover{background:#1d1733;border-color:var(--cyan)}
   <div class="card">
     <h1>Вход в систему</h1>
     <p>Введите код доступа. Код выдаёт владелец сайта.</p>
+    <div id="cyber" role="status">HELLO TO THE WORLF OF CYBERSECURITY</div>
     <form id="loginForm" autocomplete="off">
       <input id="code" name="code" type="text" inputmode="text" maxlength="32"
              placeholder="DT-XXXX-XXXX-XXXX-XXXX" aria-label="Код доступа" autofocus spellcheck="false">
@@ -72,6 +79,11 @@ a.support:hover{background:#1d1733;border-color:var(--cyan)}
   var input=document.getElementById("code");
   var button=document.getElementById("go");
   var err=document.getElementById("err");
+  var cyber=document.getElementById("cyber");
+  if(cyber){
+    cyber.classList.add("on");
+    setTimeout(function(){cyber.classList.remove("on");},10000);
+  }
   if(location.search.indexOf("expired=1")>=0)err.textContent="Сессия истекла. Введите код снова.";
   form.addEventListener("submit",async function(e){
     e.preventDefault();
