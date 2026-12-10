@@ -1267,6 +1267,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "rows": rows, "count": len(rows),
                              "ready": _admin_ready()})
             return
+        if path == "/healthz":
+            self._send(200, "ok", "text/plain; charset=utf-8",
+                       extra_headers=[("Cache-Control", "no-store")])
+            return
         if path == "/robots.txt":
             self._send(200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8")
             return
